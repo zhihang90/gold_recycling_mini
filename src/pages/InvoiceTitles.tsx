@@ -11,12 +11,7 @@ import {
   setDefaultInvoiceTitle,
   type InvoiceTitle,
 } from '@/mocks/invoices'
-import { loginRedirectState, paths, routePath } from '@/routes/paths'
-
-function titleFormPath(titleId: string, type?: string) {
-  const base = routePath('me.invoices.titleEdit').replace(':titleId', titleId)
-  return type ? `${base}?type=${type}` : base
-}
+import { loginRedirectState, paths, titleFormPath } from '@/routes/paths'
 
 /** 发票抬头管理：分组卡片列表，支持设为默认、修改与删除。 */
 export function InvoiceTitlesPage() {

@@ -30,9 +30,9 @@ import {
 import { useLiveGoldPrice } from '@/hooks/useLiveGoldPrice'
 import { round2 } from '@/lib/money'
 import { holdingsOverview } from '@/mocks/holdings'
+import { maskPhone } from '@/mocks/addressBook'
 import {
   getAuthSummary,
-  maskPhone,
   readMember,
   readMemberLevel,
   readNickname,

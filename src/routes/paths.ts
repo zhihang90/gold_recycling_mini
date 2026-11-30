@@ -132,3 +132,9 @@ export function recycleOrderDetailPath(status: string) {
 export function messageDetailPath(id: string) {
   return routePath('messages.detail').replace(':id', id)
 }
+
+/** 发票抬头编辑/新增页路径：可选携带票种查询参数 */
+export function titleFormPath(titleId: string, type?: string) {
+  const base = routePath('me.invoices.titleEdit').replace(':titleId', titleId)
+  return type ? `${base}?type=${type}` : base
+}

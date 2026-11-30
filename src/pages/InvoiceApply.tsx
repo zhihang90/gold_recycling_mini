@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useReviewState } from '@/lib/useReviewState'
+import { maskTaxNo } from '@/lib/validation'
 import { readMember } from '@/mocks/member'
 import {
   applyInvoice,
@@ -25,19 +26,9 @@ import {
   type InvoiceTitle,
   type InvoiceType,
 } from '@/mocks/invoices'
-import { loginRedirectState, paths, routePath } from '@/routes/paths'
+import { loginRedirectState, paths, routePath, titleFormPath } from '@/routes/paths'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function titleFormPath(titleId: string, type?: string) {
-  const base = routePath('me.invoices.titleEdit').replace(':titleId', titleId)
-  return type ? `${base}?type=${type}` : base
-}
-
-function maskTaxNo(taxNo?: string) {
-  if (!taxNo) return '—'
-  return taxNo.length > 8 ? `${taxNo.slice(0, 4)}****${taxNo.slice(-4)}` : taxNo
-}
 
 /**
  * 申请开票：订单摘要 + 抬头选择（弹层）+ 接收邮箱。

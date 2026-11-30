@@ -40,3 +40,9 @@ export function isIdCard(value: string) {
   if (dd < 1 || dd > lastDay) return false
   return true
 }
+
+/** 税号脱敏：保留前四后四，中间打码；不足 8 位不脱敏 */
+export function maskTaxNo(taxNo?: string) {
+  if (!taxNo) return '—'
+  return taxNo.length > 8 ? `${taxNo.slice(0, 4)}****${taxNo.slice(-4)}` : taxNo
+}

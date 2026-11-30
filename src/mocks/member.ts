@@ -388,11 +388,6 @@ export function saveNickname(nickname: string): Member {
   return updated
 }
 
-/** 个人中心展示用：保留前三后四，中间脱敏 */
-export function maskPhone(phone: string) {
-  return `${phone.slice(0, 3)}****${phone.slice(-4)}`
-}
-
 /* ========== 企业 KYC 默认草稿 ========== */
 
 export function emptyEnterpriseKyc(): EnterpriseKyc {

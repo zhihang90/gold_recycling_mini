@@ -11,10 +11,10 @@ import {
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Building2, ShieldCheck, ShieldX } from 'lucide-react'
+import { maskPhone } from '@/mocks/addressBook'
 import {
   clearMember,
   getAuthSummary,
-  maskPhone,
   readMember,
   readMemberLevel,
   readNickname,

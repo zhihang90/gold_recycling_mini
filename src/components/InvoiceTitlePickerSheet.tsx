@@ -2,15 +2,11 @@ import { Check, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { cn } from '@/lib/utils'
+import { maskTaxNo } from '@/lib/validation'
 import type { InvoiceTitle } from '@/mocks/invoices'
 import { Badge } from './Badge'
 import { BottomSheet } from './BottomSheet'
 import { Button } from './Button'
-
-function maskTaxNo(taxNo?: string) {
-  if (!taxNo) return '—'
-  return taxNo.length > 8 ? `${taxNo.slice(0, 4)}****${taxNo.slice(-4)}` : taxNo
-}
 
 /**
  * 发票抬头选择抽屉：单选取抬头，点击即回填并关闭。

@@ -30,7 +30,7 @@ import {
   type InvoiceStatus,
   type InvoiceTitle,
 } from '@/mocks/invoices'
-import { loginRedirectState, paths, routePath } from '@/routes/paths'
+import { loginRedirectState, paths, routePath, titleFormPath } from '@/routes/paths'
 
 type InvoiceFilter = 'all' | InvoiceStatus
 type InvoiceTab = 'orders' | 'records' | 'titles'
@@ -50,10 +50,6 @@ const TABS: { value: InvoiceTab; label: string }[] = [
 
 function applyPathOf(orderId: string, orderType: InvoiceOrderType) {
   return `${routePath('me.invoices.apply')}?orderId=${orderId}&orderType=${orderType}`
-}
-
-function titleFormPath(titleId: string) {
-  return routePath('me.invoices.titleEdit').replace(':titleId', titleId)
 }
 
 /**

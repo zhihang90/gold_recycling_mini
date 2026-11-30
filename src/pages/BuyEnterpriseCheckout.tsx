@@ -31,7 +31,8 @@ import {
   writeEnterpriseEntrustFiles,
 } from '@/mocks/enterpriseEntrust'
 import { ENTERPRISE_PICKUP_POINT } from '@/mocks/enterprisePickup'
-import { maskPhone, readMember } from '@/mocks/member'
+import { maskPhone } from '@/mocks/addressBook'
+import { readMember } from '@/mocks/member'
 import { feePerGram, salePriceOf } from '@/mocks/pricing'
 import { debitWallet, useWalletBalance } from '@/mocks/wallet'
 import { paths, routePath } from '@/routes/paths'
