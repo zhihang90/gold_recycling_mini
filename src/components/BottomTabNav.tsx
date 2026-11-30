@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 /**
  * 底部 Tab 栏：首页 / 行情 / 买金 / 购物车 / 我的五个主入口。
  * 标签、图标、顺序全部来自 routes.config 的 tab 元数据，这里不再维护第二份列表。
- * 企业身份下「首页」指向企业首页、「买金」指向企业买金页，且不展示购物车入口；
+ * 企业身份下「行情」「买金」「我的」指向独立的企业页，且不展示购物车入口；
  * 个人身份仍进个人首页与个人买金页，购物车用角标提示件数。
  * 高度 52 + 安全区：微信 iOS 有 Home 指示条，用 max() 保证不支持 env() 的内核仍有 6px。
  */
@@ -18,23 +18,34 @@ export function BottomTabNav() {
   const count = useSyncExternalStore(subscribeCart, cartCount, () => 0)
   const identity = useIdentity()
   const enterpriseBuy = routePath('buy.enterprise')
-  const enterpriseHome = routePath('home.enterprise')
+  const enterpriseMe = routePath('me.enterpriseHome')
+  const enterpriseMarket = routePath('market.enterprise')
 
-  // 企业身份按企业买金下单，没有购物车环节
-  const tabs = identity === 'enterprise' ? TAB_ROUTES.filter((route) => route.id !== 'cart') : TAB_ROUTES
+  // 企业身份按企业买金下单，没有购物车环节；企业账号也没有首页 Tab
+  const tabs =
+    identity === 'enterprise'
+      ? TAB_ROUTES.filter((route) => route.id !== 'cart' && route.id !== 'home')
+      : TAB_ROUTES
 
-  // 企业买金 / 企业首页不是 Tab 路由，但进入后底部栏仍要保留并高亮对应 Tab
+  // 企业买金 / 企业我的 / 企业行情不是 Tab 路由，但进入后底部栏仍要保留并高亮对应 Tab
   if (
     !TAB_PATHS.includes(pathname) &&
     pathname !== enterpriseBuy &&
-    pathname !== enterpriseHome
+    pathname !== enterpriseMe &&
+    pathname !== enterpriseMarket
   ) {
     return null
   }
 
-  /** 企业身份下首页与买金 Tab 分流到独立页面 */
+  /** 企业身份下行情、买金与我的 Tab 分流到独立页面 */
   const enterpriseTargets: Record<string, string> =
-    identity === 'enterprise' ? { home: enterpriseHome, buy: enterpriseBuy } : {}
+    identity === 'enterprise'
+      ? {
+          market: enterpriseMarket,
+          buy: enterpriseBuy,
+          me: enterpriseMe,
+        }
+      : {}
 
   return (
     <nav className="z-30 flex shrink-0 items-stretch border-t border-border-subtle bg-card px-1 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur">

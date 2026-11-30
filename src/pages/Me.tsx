@@ -10,7 +10,7 @@ import {
 } from '@/components'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import {
   BadgeCheck,
   Bell,
@@ -41,6 +41,7 @@ import {
 import { readPriceSubscription } from '@/mocks/market'
 import { useWalletBalance } from '@/mocks/wallet'
 import { useReviewState } from '@/lib/useReviewState'
+import { useIdentity } from '@/lib/features'
 import { messageUnreadCount, useMessageReadState } from '@/mocks/messages'
 import { loginRedirectState, paths, routePath } from '@/routes/paths'
 
@@ -63,13 +64,19 @@ const REVIEW_MEMBER: Member = {
  * 订单不再在卡片里展示每个状态，只给「买金订单」「回收订单」两个入口行，
  * 点进订单中心后再按状态筛选。
  */
-export function MePage() {
+export function MeScreen({
+  stateId = 'me',
+  enterprise = false,
+}: {
+  stateId?: string
+  enterprise?: boolean
+}) {
   const navigate = useNavigate()
   const [storedMember] = useState(() => readMember())
   const [subscription, setSubscription] = useState(() => readPriceSubscription())
   const [alertOpen, setAlertOpen] = useState(false)
   const [infoSheet, setInfoSheet] = useState<InfoSheet>(null)
-  const review = useReviewState('me')
+  const review = useReviewState(stateId)
   const accountMode = review.values.account ?? 'auto'
   const verifyMode = review.values.verify ?? 'auto'
   const walletBalance = useWalletBalance()
@@ -156,13 +163,13 @@ export function MePage() {
               </div>
             </button>
 
-            {/* 会员等级标签：注册登录即普通会员，点击查看等级说明 */}
+            {/* 会员等级标签：已实名显示等级，未实名统一显示待实名认证 */}
             <button
               type="button"
-              onClick={() => navigate(paths.meMemberLevel)}
+              onClick={authVerified ? () => navigate(paths.meMemberLevel) : openAuth}
               className="mt-1 shrink-0 rounded-full bg-gold-50/10 px-2.5 py-1 text-caption text-gold-50 ring-1 ring-gold-50/25 transition active:bg-gold-50/20"
             >
-              {level.name}
+              {authVerified ? level.name : '待实名认证'}
             </button>
           </div>
         </Card>
@@ -273,13 +280,17 @@ export function MePage() {
           onClick={member ? () => navigate(paths.ship.addresses) : goLogin}
         />
         <div className="border-t border-border-subtle" />
-        <EntryRow
-          icon={CreditCard}
-          iconTone="success"
-          title="收款账户"
-          onClick={member ? () => navigate(paths.meAccounts) : goLogin}
-        />
-        <div className="border-t border-border-subtle" />
+        {enterprise ? null : (
+          <>
+            <EntryRow
+              icon={CreditCard}
+              iconTone="success"
+              title="收款账户"
+              onClick={member ? () => navigate(paths.meAccounts) : goLogin}
+            />
+            <div className="border-t border-border-subtle" />
+          </>
+        )}
         <EntryRow
           icon={ReceiptText}
           iconTone="info"
@@ -410,4 +421,11 @@ function EntryRow({
       <CircleChevronRight size={16} className="shrink-0 text-icon-muted" />
     </button>
   )
+}
+
+/** 个人「我的」：企业账号误入时切到企业我的 */
+export function MePage() {
+  const identity = useIdentity()
+  if (identity === 'enterprise') return <Navigate to={routePath('me.enterpriseHome')} replace />
+  return <MeScreen />
 }

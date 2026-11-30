@@ -33,7 +33,7 @@ import {
 import { ENTERPRISE_PICKUP_POINT } from '@/mocks/enterprisePickup'
 import { maskPhone } from '@/mocks/addressBook'
 import { readMember } from '@/mocks/member'
-import { feePerGram, salePriceOf } from '@/mocks/pricing'
+import { enterpriseFeePerGram, enterpriseSalePriceOf } from '@/mocks/pricing'
 import { debitWallet, useWalletBalance } from '@/mocks/wallet'
 import { paths, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
@@ -90,10 +90,10 @@ export function BuyEnterpriseCheckoutPage() {
       ? gramsParam
       : MIN_GRAMS
 
-  const fee = feePerGram(grams)
+  const fee = enterpriseFeePerGram(grams)
   const goldAmount = round2(grams * livePrice)
   const feeAmount = round2(grams * fee)
-  const total = salePriceOf(grams, livePrice)
+  const total = enterpriseSalePriceOf(grams, livePrice)
   /** 评审指定余额时覆盖展示与校验，不写回真实钱包 */
   const available =
     reviewBalance === 'insufficient'

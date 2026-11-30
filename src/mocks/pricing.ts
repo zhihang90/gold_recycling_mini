@@ -1,6 +1,12 @@
 import { round2 } from '@/lib/money'
 
-import { BAR_PRICE_TIERS, getLivePrice, getMarketLastUpdatedAt, simulateMarketTick } from './market'
+import {
+  BAR_PRICE_TIERS,
+  ENTERPRISE_BAR_PRICE_TIERS,
+  getLivePrice,
+  getMarketLastUpdatedAt,
+  simulateMarketTick,
+} from './market'
 
 /** 全站唯一金价口径：上金所 Au99.99（元/克） */
 const GOLD_PRICE_CODE = 'au9999'
@@ -18,18 +24,33 @@ export function goldPriceUpdatedAt() {
 }
 
 /** 克重档位工费（元/克）：取不超过该克重的最大档位，少于最小档按最小档、超出最大档沿用最高档 */
-export function feePerGram(grams: number) {
-  let fee: number = BAR_PRICE_TIERS[0].fee
-  for (const tier of BAR_PRICE_TIERS) {
+function feeFromTiers(tiers: ReadonlyArray<{ grams: number; fee: number }>, grams: number) {
+  let fee = tiers[0].fee
+  for (const tier of tiers) {
     if (grams < tier.grams) break
     fee = tier.fee
   }
   return fee
 }
 
+/** 个人零售工费 */
+export function feePerGram(grams: number) {
+  return feeFromTiers(BAR_PRICE_TIERS, grams)
+}
+
+/** 企业大额工费：100 克起售，档位与零售不同 */
+export function enterpriseFeePerGram(grams: number) {
+  return feeFromTiers(ENTERPRISE_BAR_PRICE_TIERS, grams)
+}
+
 /** 销售价 = 克重 ×（实时金价 + 该克重档位的单克工费） */
 export function salePriceOf(grams: number, livePrice = currentGoldPrice()) {
   return round2(grams * (livePrice + feePerGram(grams)))
+}
+
+/** 企业销售价 = 克重 ×（实时金价 + 企业档位工费） */
+export function enterpriseSalePriceOf(grams: number, livePrice = currentGoldPrice()) {
+  return round2(grams * (livePrice + enterpriseFeePerGram(grams)))
 }
 
 /** 回收服务费：按实时金价的 2% 扣减 */

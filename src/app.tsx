@@ -23,11 +23,12 @@ export default function App() {
   }, [pathname])
 
   // 只有一级页（首页 / 买金 / 订单 / 我的）展示底部 Tab；
-  // 企业买金、企业首页由对应 Tab 分流进入，也要保留底部 Tab 以维持高亮与返回路径
+  // 企业买金、企业我的、企业行情由对应 Tab 分流进入，也要保留底部 Tab 以维持高亮与返回路径
   const showTab =
     isTabPath(pathname) ||
     pathname === routePath('buy.enterprise') ||
-    pathname === routePath('home.enterprise')
+    pathname === routePath('me.enterpriseHome') ||
+    pathname === routePath('market.enterprise')
   return (
     <>
       <PrototypeNav />

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useDemoScene } from '@/lib/useDemoScene'
 import { readCheckoutResult, type CheckoutResult } from '@/mocks/checkout'
 import { ENTERPRISE_PICKUP_POINT } from '@/mocks/enterprisePickup'
-import { salePriceOf } from '@/mocks/pricing'
+import { enterpriseSalePriceOf } from '@/mocks/pricing'
 import { enterpriseOrderDetailPath, routePath } from '@/routes/paths'
 
 /**
@@ -18,7 +18,7 @@ export function BuyEnterpriseSuccessPage() {
   const demo = useDemoScene() === 'success'
   const stored = readCheckoutResult()
   const demoResult: CheckoutResult = {
-    amount: salePriceOf(100),
+    amount: enterpriseSalePriceOf(100),
     count: 100,
     createdAt: Date.now(),
     enterprisePickup: { grams: 100, point: ENTERPRISE_PICKUP_POINT.name },

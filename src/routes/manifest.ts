@@ -1,10 +1,10 @@
 /** 桌面演示菜单的顶层分组，同时决定左栏卡片顺序 */
 export const ROUTE_GROUPS = [
   '登录与协议',
+  '我的 Tab',
   '首页 Tab',
   '行情 Tab',
   '买金与购物车 Tab',
-  '我的 Tab',
   '公共组件库',
 ] as const
 
@@ -473,20 +473,8 @@ const ROUTE_DEFINITIONS = [
     page: 'Home',
   },
   {
-    id: 'home.enterprise',
-    audience: 'enterprise',
-    path: '/home-enterprise',
-    label: '企业首页',
-    pageTitle: '宏恩泽投资金',
-    group: '首页 Tab',
-    section: '首页入口',
-    order: 10.5,
-    page: 'HomeEnterprise',
-    visual: false,
-  },
-  {
     id: 'market',
-    audience: 'common',
+    audience: 'individual',
     path: '/market',
     label: '行情',
     pageTitle: '行情与资讯',
@@ -495,6 +483,18 @@ const ROUTE_DEFINITIONS = [
     order: 11,
     tab: { label: '行情', icon: 'chart', order: 2 },
     page: 'Market',
+    visual: false,
+  },
+  {
+    id: 'market.enterprise',
+    audience: 'enterprise',
+    path: '/market-enterprise',
+    label: '企业行情',
+    pageTitle: '行情与资讯',
+    group: '行情 Tab',
+    section: '行情与资讯',
+    order: 11.1,
+    page: 'MarketEnterprise',
     visual: false,
   },
   {
@@ -670,7 +670,7 @@ const ROUTE_DEFINITIONS = [
   },
   {
     id: 'me',
-    audience: 'common',
+    audience: 'individual',
     path: '/me',
     label: '我的',
     group: '我的 Tab',
@@ -678,6 +678,18 @@ const ROUTE_DEFINITIONS = [
     order: 10,
     tab: { label: '我的', icon: 'user', order: 5 },
     page: 'Me',
+  },
+  {
+    id: 'me.enterpriseHome',
+    audience: 'enterprise',
+    path: '/me-enterprise',
+    label: '我的企业',
+    pageTitle: '我的',
+    group: '我的 Tab',
+    section: '我的页面本身',
+    order: 10.2,
+    page: 'MeEnterprise',
+    visual: false,
   },
   {
     id: 'me.profile',
@@ -998,7 +1010,7 @@ const ROUTE_DEFINITIONS = [
   },
   {
     id: 'me.accounts',
-    audience: 'common',
+    audience: 'individual',
     path: '/me/accounts',
     label: '收款账户',
     group: '我的 Tab',
@@ -1009,7 +1021,7 @@ const ROUTE_DEFINITIONS = [
   },
   {
     id: 'me.accountForm',
-    audience: 'common',
+    audience: 'individual',
     path: '/me/accounts/new',
     label: '添加银行卡',
     group: '我的 Tab',
@@ -1229,7 +1241,7 @@ const ROUTE_BACK_TARGETS: Partial<Record<RouteId, RouteId>> = {
   'buy.enterprise.checkout': 'buy.enterprise',
   'buy.enterprise.success': 'orders.enterprise',
   'buy.enterprise.agreement': 'buy.enterprise',
-  'orders.enterprise': 'home.enterprise',
+  'orders.enterprise': 'buy.enterprise',
   'orders.enterprise.detail': 'orders.enterprise',
 
   // 公共模块
@@ -1296,7 +1308,7 @@ const ROUTE_BACK_TARGETS: Partial<Record<RouteId, RouteId>> = {
 
 /** 未登记返回目标时的角色兜底首页 */
 const AUDIENCE_HOME: Record<RouteAudience, RouteId> = {
-  enterprise: 'home.enterprise',
+  enterprise: 'market.enterprise',
   individual: 'home',
   common: 'me',
 }

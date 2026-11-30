@@ -54,12 +54,22 @@ const COMPLIANCE_ITEMS = [
 const FEE_ITEMS = [
   { label: '点差', desc: '买入价高于上金所报价的差额', value: '0.70 元/克' },
   { label: '工费', desc: '工费按克重分档，克重越大单克工费越低', value: '11.00~19.00 元/克' },
-  { label: '运费', desc: '顺丰保价 隔日达，全规格包邮', value: '免运费' },
-  { label: '仓储费', desc: '平台提供免费保管', value: '免仓储费' },
+  { label: '运费', desc: '顺丰保价，全规格包邮', value: '免运费' },
 ]
 
+/** 企业买金页把「运费」行改为交付方式说明，其余费用与个人一致 */
+const ENTERPRISE_FEE_ITEMS = FEE_ITEMS.map((item) =>
+  item.label === '运费'
+    ? {
+        label: '交付方式',
+        desc: '前往宏恩泽服务点自提，快递邮寄（客户自行承担运保费）',
+        value: '',
+      }
+    : item,
+)
+
 const DELIVERY_ITEMS = [
-  { label: '现货直发', desc: '下单后 48 小时内顺丰保价发货，支持物流追踪' },
+  { label: '现货直发', desc: '下单后3个工作日内顺丰保价发出，支持物流追踪' },
   { label: '到店自提', desc: '凭订单号到指定门店提取，须本人持身份证' },
   {
     label: '质检复检',
@@ -67,26 +77,49 @@ const DELIVERY_ITEMS = [
   },
 ]
 
+/** 企业买金以服务点自提为主，交付方式说明里不再重复「现货直发」 */
+const ENTERPRISE_DELIVERY_ITEMS = DELIVERY_ITEMS.filter((item) => item.label !== '现货直发')
+
 const PUBLICITY_TABS = [
   { key: 'compliance', label: '合规公示' },
   { key: 'fee', label: '费用标准' },
-  { key: 'delivery', label: '物流发货' },
+  { key: 'delivery', label: '发货方式' },
 ] as const
 
-type PublicityTabKey = (typeof PUBLICITY_TABS)[number]['key']
+type PublicityTabKey = (typeof PUBLICITY_TABS)[number]['key'] | 'notes'
+
+/** 企业买金业务说明：作为公示卡第一个页签展示 */
+const ENTERPRISE_NOTES = [
+  '交易时间：与上海黄金交易所时间同步；',
+  '交易限制：100克起步，最小加减幅度：100克',
+  '付款流程：先在钱包中预付款项，下单生效及从钱包余额进行结算扣款；',
+  '交付方式：前往宏恩泽服务点自提，快递邮寄（客户自行承担运保费）；',
+  '有任何疑问，请及时联系在线客服或致电4000-60-60-62',
+]
 
 /** 首页公示区：三张卡片合并为页签，默认展示合规公示 */
-function PublicityCard() {
-  const [tab, setTab] = useState<PublicityTabKey>('compliance')
+export function PublicityCard({ variant }: { variant: 'individual' | 'enterprise' }) {
+  const [tab, setTab] = useState<PublicityTabKey>(
+    variant === 'enterprise' ? 'notes' : 'compliance',
+  )
+  const feeItems = variant === 'enterprise' ? ENTERPRISE_FEE_ITEMS : FEE_ITEMS
+  const deliveryItems = variant === 'enterprise' ? ENTERPRISE_DELIVERY_ITEMS : DELIVERY_ITEMS
+  const tabs: ReadonlyArray<{ key: PublicityTabKey; label: string }> =
+    variant === 'enterprise'
+      ? [{ key: 'notes', label: '买金业务说明' }, ...PUBLICITY_TABS]
+      : PUBLICITY_TABS
 
   return (
     <Card padding="none" className="overflow-hidden">
       <div
         role="tablist"
         aria-label="平台公示"
-        className="grid grid-cols-3 border-b border-border-subtle"
+        className={cn(
+          'grid border-b border-border-subtle',
+          variant === 'enterprise' ? 'grid-cols-4' : 'grid-cols-3',
+        )}
       >
-        {PUBLICITY_TABS.map((item) => {
+        {tabs.map((item) => {
           const active = item.key === tab
           return (
             <button
@@ -109,6 +142,16 @@ function PublicityCard() {
       </div>
 
       <div className="p-4">
+        {tab === 'notes' ? (
+          <ol className="space-y-1.5 text-caption leading-relaxed text-muted-foreground">
+            {ENTERPRISE_NOTES.map((note, index) => (
+              <li key={note}>
+                {index + 1}、{note}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+
         {tab === 'compliance' ? (
           <ul className="space-y-2.5">
             {COMPLIANCE_ITEMS.map(({ icon: Icon, text }) => (
@@ -122,7 +165,7 @@ function PublicityCard() {
 
         {tab === 'fee' ? (
           <div className="divide-y divide-border-subtle">
-            {FEE_ITEMS.map((item) => (
+            {feeItems.map((item) => (
               <div
                 key={item.label}
                 className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
@@ -131,9 +174,11 @@ function PublicityCard() {
                   <p className="text-body-strong text-foreground">{item.label}</p>
                   <p className="mt-0.5 text-micro text-subtle-foreground">{item.desc}</p>
                 </div>
-                <span className="shrink-0 tabular text-body-strong text-gold-800">
-                  {item.value}
-                </span>
+                {item.value ? (
+                  <span className="shrink-0 tabular text-body-strong text-gold-800">
+                    {item.value}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
@@ -141,7 +186,7 @@ function PublicityCard() {
 
         {tab === 'delivery' ? (
           <div className="divide-y divide-border-subtle">
-            {DELIVERY_ITEMS.map((item) => (
+            {deliveryItems.map((item) => (
               <div key={item.label} className="py-2.5 first:pt-0 last:pb-0">
                 <p className="text-body-strong text-foreground">{item.label}</p>
                 <p className="mt-1 text-caption leading-relaxed text-foreground/80">{item.desc}</p>
@@ -157,18 +202,18 @@ function PublicityCard() {
 /**
  * 首页：会员资质横幅 + 金价看板 + 平台资质 + 平台公示。
  * 金价看板的行动按钮即回收入口；浏览与估价不需要登录。
- * 企业身份进入时跳到独立的企业首页，两套页面内容分开维护。
+ * 企业账号没有首页，进入时直接落到企业行情。
  */
 export function HomePage() {
   const identity = useIdentity()
   if (identity === 'enterprise') {
-    return <Navigate to={routePath('home.enterprise')} replace />
+    return <Navigate to={routePath('market.enterprise')} replace />
   }
-  return <HomeScreen variant="individual" />
+  return <HomeScreen />
 }
 
-/** 个人 / 企业首页共用的页面骨架；企业首页不展示「我的实物黄金」 */
-export function HomeScreen({ variant }: { variant: 'individual' | 'enterprise' }) {
+/** 个人首页：企业认证后没有首页，直接落到企业行情 */
+function HomeScreen() {
   const navigate = useNavigate()
   const [riskOpen, setRiskOpen] = useState(false)
   const features = useFeatures()
@@ -224,20 +269,12 @@ export function HomeScreen({ variant }: { variant: 'individual' | 'enterprise' }
         />
       </button>
 
-      <GoldTrendCard
-        buyLabel={variant === 'enterprise' ? '买金料' : '买金条'}
-        buyPath={variant === 'enterprise' ? routePath('buy.enterprise') : paths.buy}
-      />
+      <GoldTrendCard />
 
-      <BuyFlowCard variant={variant} />
-
-      {variant === 'individual' ? <HoldingsSnapshotCard /> : null}
-
-      {/* 企业买金到服务点自提，不提供黄金回收；个人身份仍受首期范围开关控制 */}
-      {variant === 'individual' && features.recycle ? <GoldRecycleCard /> : null}
-
-      <PublicityCard />
-
+      <BuyFlowCard variant="individual" />
+      <HoldingsSnapshotCard />
+      {features.recycle ? <GoldRecycleCard /> : null}
+      <PublicityCard variant="individual" />
       <PlatformQualificationsCard />
 
       <RiskNoticeDialog open={riskOpen} onClose={() => setRiskOpen(false)} />
@@ -264,7 +301,7 @@ const ENTERPRISE_BUY_FLOW_STEPS = [
 ]
 
 /** 买金流程指南：置于「我的购金」上方，横向五步展示 */
-function BuyFlowCard({ variant }: { variant: 'individual' | 'enterprise' }) {
+export function BuyFlowCard({ variant }: { variant: 'individual' | 'enterprise' }) {
   const enterprise = variant === 'enterprise'
   const steps = enterprise ? ENTERPRISE_BUY_FLOW_STEPS : BUY_FLOW_STEPS
 

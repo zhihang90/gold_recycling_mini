@@ -130,6 +130,14 @@ export const BAR_PRICE_TIERS = [
   { grams: 1000, fee: 8 },
 ] as const
 
+/** 企业投资金条：100 克起售，按大额档位收更低工费（元/克） */
+export const ENTERPRISE_BAR_PRICE_TIERS = [
+  { grams: 100, fee: 4 },
+  { grams: 200, fee: 3 },
+  { grams: 500, fee: 3 },
+  { grams: 1000, fee: 2 },
+] as const
+
 /** 金价走势卡展开面板的时间档位 */
 export const TREND_RANGES = ['分时', '近1月', '近3月', '近6月', '近1年'] as const
 export type TrendRange = (typeof TREND_RANGES)[number]

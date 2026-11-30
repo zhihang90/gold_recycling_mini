@@ -69,7 +69,7 @@ export function PrototypeNav() {
     if (readMember()?.customerType === next) return
     saveMember(next === 'enterprise' ? DEMO_ENTERPRISE_PHONE : DEMO_INDIVIDUAL_PHONE)
     seedAccountIfEmpty(next)
-    const homePath = next === 'enterprise' ? routePath('home.enterprise') : paths.home
+    const homePath = next === 'enterprise' ? routePath('market.enterprise') : paths.home
     window.location.hash = `#${homePath}`
     window.location.reload()
   }

@@ -642,3 +642,13 @@ REVIEW_STATES['me.wallet'] = [
     ],
   },
 ]
+
+/** 企业「我的」沿用个人「我的」的评审状态，但不提供「个人已实名」选项 */
+REVIEW_STATES['me.enterpriseHome'] = (REVIEW_STATES['me'] ?? []).map((group) =>
+  group.id === 'verify'
+    ? { ...group, options: group.options.filter((option) => option.value !== 'personal') }
+    : group,
+)
+
+/** 企业行情与个人行情共用同一套可切换状态 */
+REVIEW_STATES['market.enterprise'] = REVIEW_STATES['market'] ?? []

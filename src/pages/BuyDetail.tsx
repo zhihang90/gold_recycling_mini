@@ -43,10 +43,10 @@ const GALLERY_LABELS = ['商品主图', '工艺细节', '礼赠场景']
 
 /** 商品服务标签：与竞品一致，一物一证、可追溯、可复检、顺丰保价 */
 const SERVICE_TAGS = [
-  { icon: BadgeCheck, label: '质检证书' },
-  { icon: QrCode, label: '可溯源' },
-  { icon: ShieldCheck, label: '支持复检' },
-  { icon: Truck, label: '顺丰邮寄' },
+  { icon: BadgeCheck, label: '官网直营' },
+  { icon: QrCode, label: '一物一证' },
+  { icon: ShieldCheck, label: '假一赔三' },
+  { icon: Truck, label: '顺丰包邮' },
 ]
 
 type DetailTab = 'product' | 'scene' | 'price'

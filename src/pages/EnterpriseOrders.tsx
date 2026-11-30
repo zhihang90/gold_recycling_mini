@@ -37,7 +37,7 @@ export function EnterpriseOrdersPage() {
     <ListPage
       title="企业订单"
       showBack
-      onBack={() => navigate(routePath('home.enterprise'))}
+      onBack={() => navigate(routePath('buy.enterprise'))}
       contentClassName="space-y-3"
     >
       <div className="sticky top-0 z-20 -mx-4 -mt-3 bg-background/95 px-4 backdrop-blur">

@@ -1,6 +1,6 @@
 # 黄金回收 H5 原型
 
-微信 App 内置浏览器与 PC 浏览器共用的 H5 原型底座。当前有**一个空的业务首页**和**一个组件库页**：前者是业务流程入口（待填充），后者用来证明构建、设计 token、演示外壳与三个兼容性阻断项都已解决；业务页面等设计稿到位后再加。
+微信 App 内置浏览器与 PC 浏览器共用的 H5 原型底座。已覆盖黄金回收主流程（在线估价 → 预约/邮寄 → 检测 → 报价确认 → 结算）以及买金、持仓、钱包、发票、实名认证等模块，共 93 条路由 / 75 个页面；组件库样张与三个兼容性阻断项（`@layer` 展开、`dvh` 兜底、发版缓存）均已验证通过。
 
 - 构建产物：`dist/`（纯静态，相对路径，Hash 路由，可直接丢到任意静态托管）
 - 本地开发：`npm run dev` → http://localhost:8011
@@ -37,6 +37,7 @@ gold_recycling_mini/
 │   ├── dev.mjs                 # 开发启动器（端口 8011，清孤儿进程）
 │   ├── build.sh                # rm dist → vite build → 清 .DS_Store
 │   ├── check-ui.mjs            # 样式红线检查（裸色值 / 任意值 / 页面裸 img）
+│   ├── check-routes.mjs        # 路由清单校验（manifest ↔ 页面文件）
 │   └── visual.mjs              # 视觉回归（375 单视口）
 ├── tests/visual/               # 视觉基线 / 实际截图 / 差异图
 ├── src/
@@ -55,7 +56,9 @@ gold_recycling_mini/
 │   │   ├── manifest.ts         # 路由路径与元数据唯一来源（含 Tab / 菜单 / 视觉配置）
 │   │   ├── paths.ts            # 类型化 routePath + 动态路径函数 + 旧别名
 │   │   ├── routes.config.ts    # 由 manifest 自动装配路由与页面模块
-│   │   └── prototypeMenu.ts    # 桌面左栏菜单（由路由表生成）
+│   │   ├── prototypeMenu.ts    # 桌面左栏菜单（由路由表生成）
+│   │   ├── reviewStates.ts     # 桌面评审状态注册表（useReviewState 读取）
+│   │   └── sheetStates.ts      # 弹层状态直达清单
 │   ├── assets/
 │   │   └── images.ts           # 图片地址唯一入口
 │   ├── mocks/                  # 页面 mock 数据（按业务流拆文件）
@@ -91,7 +94,8 @@ gold_recycling_mini/
 | `npm run typecheck`               | `tsc --noEmit`                           |
 | `npm run lint`                    | ESLint（flat config）                      |
 | `npm run ui:check`                | 样式红线检查（裸色值 / 任意值 / 页面裸 img）              |
-| `npm run verify`                  | typecheck + lint + ui:check + build      |
+| `npm run routes:check`            | 路由清单校验（manifest ↔ 页面文件，id/path 唯一）        |
+| `npm run verify`                  | typecheck + lint + ui:check + routes:check + build |
 | `npm run visual:update`           | 生成 / 更新视觉回归基线                            |
 | `npm run visual:check`            | 375 视口与基线对比                           |
 | `npm run verify:full`             | verify + visual:check                    |

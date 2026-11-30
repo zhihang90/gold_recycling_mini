@@ -12,7 +12,7 @@
   'use strict'
 
   var PANEL_MIN = 320
-  var PANEL_MAX = 720
+  var PANEL_MAX = 900
   var DRAWER_WIDTH = 384
   var GAP = 12
   var MIN_LEFT_GAP = 120
@@ -46,6 +46,9 @@
   var layingOut = false
   var reviewEl = null
   var reviewObserver = null
+  var mountObserver = null
+  var layoutRaf = null
+  var layoutTimer = null
   var mermaidReady = false
   var mermaidQueue = Promise.resolve()
 
@@ -272,25 +275,32 @@
   }
 
   /**
-   * 面板停靠且展开时，把设备框整体左移，给文档让出更多宽度。
-   * 只改 doc.html 里的展示外壳，不进入原型源码；左移上限保证设备框不贴住左侧菜单。
+   * 切路由后评审面板会被 React 重建，挂载时机晚于 hashchange。
+   * 合并到下一帧重算，并在 120ms 后补一次，避免只抓到旧布局。
    */
-  function applyPhoneShift() {
-    var frame = document.querySelector('[data-phone-frame]')
-    if (!frame || !frame.parentElement) return
-    var parent = frame.parentElement
-    parent.style.paddingRight = ''
-    if (!open || mode !== 'docked') return
+  function scheduleLayout() {
+    observeReviewPanel()
+    if (layoutRaf !== null) return
+    layoutRaf = window.requestAnimationFrame(function () {
+      layoutRaf = null
+      observeReviewPanel()
+      layout()
+      window.clearTimeout(layoutTimer)
+      layoutTimer = window.setTimeout(function () {
+        observeReviewPanel()
+        layout()
+      }, 120)
+    })
+  }
 
-    var appRect = parent.getBoundingClientRect()
-    var frameRect = frame.getBoundingClientRect()
-    var naturalSpace = appRect.right - frameRect.right
-    var computed = window.getComputedStyle(parent)
-    var menuRight = appRect.left + (parseFloat(computed.paddingLeft) || 0)
-    var neededShift = Math.max(0, PANEL_MAX + GAP - naturalSpace)
-    var maxShift = Math.max(0, frameRect.left - phoneLeftLimit(menuRight))
-    var shift = Math.min(neededShift, maxShift)
-    if (shift > 0) parent.style.paddingRight = shift * 2 + 'px'
+  /** 评审面板会随路由挂载/卸载，监听 DOM 增删后再重算 */
+  function watchReviewPanelMount() {
+    if (mountObserver || !window.MutationObserver) return
+    mountObserver = new MutationObserver(function () {
+      var review = document.querySelector('[class*="left-[356px]"]')
+      if (review !== reviewEl) scheduleLayout()
+    })
+    mountObserver.observe(document.body, { childList: true, subtree: true })
   }
 
   function setOpen(value) {
@@ -298,50 +308,68 @@
     panel.setAttribute('data-open', value ? 'true' : 'false')
     toggle.hidden = value
     backdrop.classList.toggle('is-visible', value && mode === 'drawer')
-    if (mode === 'docked') layout()
-    else applyPhoneShift()
+    layout()
   }
 
+  /**
+   * 停靠布局：左栏（340）与评审面板（240）固定不动，把设备框整体左移，
+   * 让出的宽度全部给需求文档。文档列上限 PANEL_MAX，超出部分在设备框两侧均分。
+   * 只改 doc.html 里的展示外壳，不进入原型源码。
+   */
   function layout() {
     if (!panel || layingOut) return
     layingOut = true
-    var frame = document.querySelector('[data-phone-frame]')
-    if (!frame || !frame.parentElement) {
+    try {
+      var frame = document.querySelector('[data-phone-frame]')
+      if (!frame || !frame.parentElement) return
+      var parent = frame.parentElement
+      var previousMode = mode
+
+      // 先清空偏移，量出设备框在视口里的自然位置
+      if (parent.style.paddingRight) parent.style.paddingRight = ''
+      var appRect = parent.getBoundingClientRect()
+      var frameRect = frame.getBoundingClientRect()
+      var frameW = frameRect.width
+      var computed = window.getComputedStyle(parent)
+      var padLeft = parseFloat(computed.paddingLeft) || 0
+      var menuRight = appRect.left + padLeft
+      var limit = phoneLeftLimit(menuRight)
+
+      // 设备框贴到左边界后，右侧能留给文档的宽度
+      var avail = appRect.right - limit - frameW - GAP
+
+      if (avail >= PANEL_MIN) {
+        mode = 'docked'
+        if (previousMode !== 'docked') setOpen(true)
+
+        // 文档列取走全部可用宽度，到上限后剩余空间让设备框居中
+        var docW = Math.min(PANEL_MAX, avail)
+        var targetLeft = avail > PANEL_MAX ? limit + (avail - PANEL_MAX) / 2 : limit
+
+        if (open) {
+          // flex 居中时，paddingRight 会让设备框左移 paddingRight/2
+          var paddingRight = Math.round(
+            appRect.width + padLeft - frameW - 2 * (targetLeft - appRect.left),
+          )
+          parent.style.paddingRight = Math.max(0, paddingRight) + 'px'
+        }
+
+        panel.style.width = docW + 'px'
+        panel.setAttribute('data-mode', 'docked')
+      } else {
+        mode = 'drawer'
+        if (previousMode === 'docked') setOpen(false)
+
+        var drawerWidth = Math.min(DRAWER_WIDTH, Math.max(300, window.innerWidth - 20))
+        panel.style.width = drawerWidth + 'px'
+        panel.setAttribute('data-mode', 'drawer')
+      }
+
+      if (open) toggle.hidden = true
+      backdrop.classList.toggle('is-visible', open && mode === 'drawer')
+    } finally {
       layingOut = false
-      return
     }
-    var parent = frame.parentElement
-    var previousMode = mode
-
-    // 先还原设备框的默认居中，量出真实的右侧留白
-    parent.style.paddingRight = ''
-    var appRect = parent.getBoundingClientRect()
-    var frameRect = frame.getBoundingClientRect()
-    var naturalSpace = appRect.right - frameRect.right
-
-    if (naturalSpace - GAP >= PANEL_MIN) {
-      mode = 'docked'
-      if (previousMode !== 'docked') setOpen(true)
-      applyPhoneShift()
-
-      var shiftedRect = frame.getBoundingClientRect()
-      var space = appRect.right - shiftedRect.right
-      var width = Math.min(PANEL_MAX, Math.max(PANEL_MIN, space - GAP))
-      panel.style.width = width + 'px'
-      panel.setAttribute('data-mode', 'docked')
-    } else {
-      mode = 'drawer'
-      if (previousMode === 'docked') setOpen(false)
-      applyPhoneShift()
-
-      var drawerWidth = Math.min(DRAWER_WIDTH, Math.max(300, window.innerWidth - 20))
-      panel.style.width = drawerWidth + 'px'
-      panel.setAttribute('data-mode', 'drawer')
-    }
-
-    if (open) toggle.hidden = true
-    backdrop.classList.toggle('is-visible', open && mode === 'drawer')
-    layingOut = false
   }
 
   function whenFrameReady(callback, tries) {
@@ -471,7 +499,7 @@
 
     window.addEventListener('hashchange', function () {
       syncFromLocation()
-      window.setTimeout(observeReviewPanel, 50)
+      scheduleLayout()
     })
     window.addEventListener('resize', layout)
 
@@ -531,7 +559,8 @@
         whenFrameReady(function () {
           layout()
           syncFromLocation()
-          window.setTimeout(observeReviewPanel, 50)
+          watchReviewPanelMount()
+          scheduleLayout()
         })
       })
       .catch(function (error) {

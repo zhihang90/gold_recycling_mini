@@ -17,6 +17,7 @@ import { useReviewState } from '@/lib/useReviewState'
 import {
   BAR_PRICE_TIERS,
   DEFAULT_TRADE_GRAMS,
+  ENTERPRISE_BAR_PRICE_TIERS,
   NEWS_DISCLAIMER,
   QUOTE_GLOSSARY,
   RETAIL_GOLD,
@@ -39,7 +40,12 @@ import {
   type Quote,
   type TrendRange,
 } from '@/mocks/market'
-import { feePerGram, salePriceOf, subscribeGoldPrice } from '@/mocks/pricing'
+import {
+  enterpriseSalePriceOf,
+  feePerGram,
+  salePriceOf,
+  subscribeGoldPrice,
+} from '@/mocks/pricing'
 import { productForGrams } from '@/mocks/goldShop'
 import { isMemberVerified, readMember } from '@/mocks/member'
 import { useIdentity } from '@/lib/features'
@@ -53,8 +59,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { buyDetailPath, loginRedirectState, paths } from '@/routes/paths'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { buyDetailPath, loginRedirectState, paths, routePath } from '@/routes/paths'
 
 type MarketScene = 'offline' | 'delay' | 'closed'
 
@@ -86,20 +92,43 @@ function buyProductFor(grams: number) {
   return productForGrams(grams).id
 }
 
-export function MarketPage() {
+export function MarketScreen({
+  stateId = 'market',
+  enterprisePage = false,
+}: {
+  stateId?: string
+  enterprisePage?: boolean
+}) {
   const [params] = useSearchParams()
   const demo = params.get('demo')
 
   return (
     <TabPage>
-      <QuoteView demo={demo} />
+      <QuoteView demo={demo} stateId={stateId} enterprisePage={enterprisePage} />
     </TabPage>
   )
 }
 
+/** 个人行情：企业账号误入时切到企业行情 */
+export function MarketPage() {
+  const identity = useIdentity()
+  if (identity === 'enterprise') {
+    return <Navigate to={routePath('market.enterprise')} replace />
+  }
+  return <MarketScreen />
+}
+
 // ============ 行情 ============
 
-function QuoteView({ demo }: { demo: string | null }) {
+function QuoteView({
+  demo,
+  stateId,
+  enterprisePage,
+}: {
+  demo: string | null
+  stateId: string
+  enterprisePage: boolean
+}) {
   const navigate = useNavigate()
   const [sp] = useSearchParams()
   const [watchlist, setWatchlist] = useState<string[]>(() => readWatchlist())
@@ -111,7 +140,7 @@ function QuoteView({ demo }: { demo: string | null }) {
   const [member] = useState(() => readMember())
   /** 企业身份走企业买金，行情页不展示零售买金卡 */
   const identity = useIdentity()
-  const enterprise = identity === 'enterprise'
+  const enterprise = enterprisePage || identity === 'enterprise'
 
   /** 从外部入口（如「我的-金价涨跌提醒」）跳过来时，直接打开提醒弹框 */
   useEffect(() => {
@@ -120,7 +149,7 @@ function QuoteView({ demo }: { demo: string | null }) {
 
   const scene: MarketScene | null =
     demo === 'offline' || demo === 'delay' || demo === 'closed' ? demo : null
-  const { values: reviewValues } = useReviewState('market')
+  const { values: reviewValues } = useReviewState(stateId)
   const reviewPhase = reviewValues.phase ?? 'auto'
   /** 评审开关优先，其次跟随真实登录 / 实名 / 订阅状态，仅影响展示分支 */
   const loggedIn =
@@ -188,6 +217,7 @@ function QuoteView({ demo }: { demo: string | null }) {
   const nowHour = beijingNow.hour
   const marketOpen =
     !isClosed && !isOffline && (reviewPhase === 'open' || (scene === null && nowHour >= 9))
+  const statusLabel = isOffline ? '断网' : isClosed || !marketOpen ? '休市' : '开盘中'
 
   return (
     <>
@@ -198,13 +228,13 @@ function QuoteView({ demo }: { demo: string | null }) {
           </InlineNotice>
         ) : null}
 
-        {/* 统一顶部横幅：交易日 + 开盘状态（铺满吸顶） */}
-        <div className="-mx-4 -mt-4 sticky top-0 z-10 flex items-center gap-3 border-b border-border-subtle bg-price px-4 py-2 text-caption text-paper">
-          <span className="tabular">{dateStr}</span>
-          <span className="inline-flex items-center gap-1">
-            {isOffline ? '断网' : isClosed || !marketOpen ? '休市' : '开盘中'}
-          </span>
-        </div>
+        {/* 统一顶部横幅：交易日 + 开盘状态（铺满吸顶）；企业行情并入金价走势标题行 */}
+        {enterprise ? null : (
+          <div className="-mx-4 -mt-4 sticky top-0 z-10 flex items-center gap-3 border-b border-border-subtle bg-price px-4 py-2 text-caption text-paper">
+            <span className="tabular">{dateStr}</span>
+            <span className="inline-flex items-center gap-1">{statusLabel}</span>
+          </div>
+        )}
 
         {/* 订阅提醒：单行不换行，已订阅时展示目标价与「已订阅」按钮 */}
         <div className="flex items-center gap-2 rounded-lg bg-gold-50 px-3 py-2">
@@ -225,7 +255,7 @@ function QuoteView({ demo }: { demo: string | null }) {
         </div>
 
         {/* 金价走势：国内 / 国际可展开分时走势 */}
-        <PriceTrendCard />
+        <PriceTrendCard statusText={enterprise ? `${dateStr} ${statusLabel}` : undefined} enterprise={enterprise} />
 
         {enterprise ? null : (
           <TradeCard
@@ -293,7 +323,7 @@ function QuoteView({ demo }: { demo: string | null }) {
 }
 
 /** 金价走势：国内 / 国际展开分时走势，黄金实物展开投资金条报价 */
-function PriceTrendCard() {
+function PriceTrendCard({ statusText, enterprise }: { statusText?: string; enterprise?: boolean }) {
   const [expanded, setExpanded] = useState<'domestic' | 'international' | 'retail' | null>(
     'domestic',
   )
@@ -340,6 +370,11 @@ function PriceTrendCard() {
       <div className="flex items-baseline gap-2">
         <h2 className="text-card-title text-foreground">金价走势</h2>
         <span className="text-caption text-subtle-foreground">实时</span>
+        {statusText ? (
+          <span className="ml-auto shrink-0 tabular text-caption text-subtle-foreground">
+            {statusText}
+          </span>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-3 divide-x divide-border-subtle">
@@ -392,7 +427,7 @@ function PriceTrendCard() {
             }}
           />
           {expanded === 'retail' ? (
-            <BarPricePanel basePrice={domestic.price} />
+            <BarPricePanel basePrice={domestic.price} enterprise={enterprise} />
           ) : (
             <TrendPanel key={expanded} quote={expandedQuote} />
           )}
@@ -401,7 +436,7 @@ function PriceTrendCard() {
 
       <div className="flex w-full items-center gap-2 rounded-md bg-gold-50 px-3 py-2 text-left">
         <span className="flex-1 text-caption text-foreground">
-          黄金价格波动，盈亏由用户自行承担
+          黄金价格随市场波动，盈亏由用户自行承担
         </span>
       </div>
     </Card>
@@ -414,12 +449,15 @@ const TREND_PANEL_NAME: Record<string, string> = {
 }
 
 /** 黄金实物展开：投资金条按克重分档报价，销售价 =（实物金价 + 工费）× 克重 */
-function BarPricePanel({ basePrice }: { basePrice: number }) {
+function BarPricePanel({ basePrice, enterprise }: { basePrice: number; enterprise?: boolean }) {
+  const tiers = enterprise ? ENTERPRISE_BAR_PRICE_TIERS : BAR_PRICE_TIERS
+  const priceOf = enterprise ? enterpriseSalePriceOf : salePriceOf
+
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
         <span className="text-body-strong text-foreground">投资金条</span>
-        <span className="text-caption text-subtle-foreground">实时金价随国内金价变动</span>
+        <span className="text-caption text-subtle-foreground">实时金价参考上海黄金交易所金价</span>
       </div>
 
       <div className="grid grid-cols-4 gap-1 text-micro text-subtle-foreground">
@@ -430,7 +468,7 @@ function BarPricePanel({ basePrice }: { basePrice: number }) {
       </div>
 
       <div className="divide-y divide-gold-100">
-        {BAR_PRICE_TIERS.map((tier) => (
+        {tiers.map((tier) => (
           <div
             key={tier.grams}
             className="grid grid-cols-4 gap-1 py-1.5 text-caption tabular text-foreground"
@@ -438,7 +476,7 @@ function BarPricePanel({ basePrice }: { basePrice: number }) {
             <span>{tier.grams}</span>
             <span className="text-right">{basePrice.toFixed(2)}</span>
             <span className="text-right text-price">{tier.fee}</span>
-            <span className="text-right">{salePriceOf(tier.grams, basePrice).toFixed(2)}</span>
+            <span className="text-right">{priceOf(tier.grams, basePrice).toFixed(2)}</span>
           </div>
         ))}
       </div>

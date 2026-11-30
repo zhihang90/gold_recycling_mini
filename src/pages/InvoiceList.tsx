@@ -159,9 +159,7 @@ export function InvoiceListPage() {
                       <span className="tabular text-body-strong text-foreground">
                         {order.orderId}
                       </span>
-                      <Badge tone="outline">
-                        {order.orderType === 'enterprise' ? '企业订单' : '购买订单'}
-                      </Badge>
+                      <Badge tone="outline">待开票</Badge>
                     </div>
                     <p className="text-caption text-muted-foreground">{order.subject}</p>
                     {order.note ? <p className="text-caption text-warning">{order.note}</p> : null}

@@ -1,4 +1,4 @@
-import type { RuleSection } from '@/components/RuleSheet'
+import type { RuleSection } from '@/components'
 
 /** 首期仅邮寄回收，运保费规则与寄件页共用一份文案 */
 export const SHIPPING_RULES: RuleSection[] = [

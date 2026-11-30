@@ -95,11 +95,11 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-caption-strong text-foreground">
               <SlidersHorizontal size={14} className="text-primary" aria-hidden="true" />
-              评审状态
+              页面状态切换
             </span>
             <IconButton
               icon={X}
-              label="收起评审状态"
+              label="收起页面状态切换"
               className="h-8 w-8"
               onClick={() => setOpen(false)}
             />
@@ -194,11 +194,11 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
           variant="secondary"
           size="sm"
           className="flex-col gap-1 px-3 py-2"
-          aria-label="打开评审状态面板"
+          aria-label="打开页面状态切换面板"
           onClick={() => setOpen(true)}
         >
           <SlidersHorizontal size={14} className="text-primary" aria-hidden="true" />
-          <span className="text-caption-strong">评审状态</span>
+          <span className="text-caption-strong">页面状态切换</span>
           <span className="max-w-20 truncate text-caption text-subtle-foreground">{summary}</span>
           {active ? <span className="h-1 w-1 rounded-full bg-primary" aria-hidden="true" /> : null}
         </Button>
