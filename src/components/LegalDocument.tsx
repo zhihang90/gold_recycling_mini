@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Card } from './Card'
 
-export interface LegalSection {
+interface LegalSection {
   key?: string
   title: string
   paragraphs: ReactNode[]

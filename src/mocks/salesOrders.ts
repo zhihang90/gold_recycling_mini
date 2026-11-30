@@ -197,7 +197,7 @@ export function updateSalesOrder(id: string, patch: Partial<SalesOrder>): SalesO
   return next.find((order) => order.id === id)
 }
 
-export interface NewSalesOrderInput {
+interface NewSalesOrderInput {
   lines: SalesOrderLine[]
   address: ShippingAddress
   note?: string

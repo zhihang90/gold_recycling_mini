@@ -16,11 +16,6 @@ export interface ShippingAddress {
   /** 默认地址标记，由 setDefaultAddress 维护 */
   tag?: string
 }
-export interface AddressLocation {
-  key: string
-  label: string
-  detail: string
-}
 /** 首期默认寄件地址；真实地址待业务确认后替换 */
 export const DEFAULT_ADDRESSES: ShippingAddress[] = [
   {
@@ -57,24 +52,6 @@ export const REGION_OPTIONS: { value: string; label: string }[] = [
   { value: '广东省 深圳市 南山区', label: '广东省 深圳市 南山区' },
   { value: '浙江省 嘉兴市 桐乡市', label: '浙江省 嘉兴市 桐乡市' },
   { value: '广东省 梅州市 五华县', label: '广东省 梅州市 五华县' },
-]
-/** 模拟选址候选；接地图服务后换成 POI 搜索结果 */
-export const LOCATION_OPTIONS: AddressLocation[] = [
-  {
-    key: 'taiping',
-    label: '太平洋工业区',
-    detail: '广东省 深圳市 盐田区 深盐路2088号',
-  },
-  {
-    key: 'caitian',
-    label: '彩田工业园',
-    detail: '广东省 深圳市 福田区 彩田路7006号',
-  },
-  {
-    key: 'tairan',
-    label: '泰然工业区',
-    detail: '广东省 深圳市 福田区 泰然九路21号',
-  },
 ]
 export function readAddresses(): ShippingAddress[] {
   const stored = readSession<ShippingAddress[]>(STORAGE_KEYS.ADDRESSES)

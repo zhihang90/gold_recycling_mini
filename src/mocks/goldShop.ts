@@ -16,7 +16,6 @@ export interface GoldProduct {
   image: string
   /** 详情页轮播图；缺省时只展示 image 主图 */
   gallery?: string[]
-  isNew?: boolean
 }
 
 /** 购物车、订单仍以 variant 为最小单位，单规格商品固定返回一个 variant。 */
@@ -94,7 +93,6 @@ export const GOLD_PRODUCTS: GoldProduct[] = GOLD_WEIGHTS.map((grams) => ({
   caption: `规格：${grams}克 ${PRODUCT_PURITY}`,
   image: grams <= 10 ? images.productBar5g : images.productBar10g,
   gallery: [images.productBar5g, images.productBar10g, images.buyHero],
-  isNew: grams === 5,
 }))
 
 /** 分类页签：0 表示「全部」，其余为具体克重。 */

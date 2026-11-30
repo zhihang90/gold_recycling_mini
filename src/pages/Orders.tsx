@@ -43,6 +43,7 @@ import {
   type SalesStatus,
 } from '@/mocks/salesOrders'
 import { cn } from '@/lib/utils'
+import { useFeatures } from '@/lib/features'
 import { useReviewState } from '@/lib/useReviewState'
 import {
   ORDER_STATUS_BADGE_TONE,
@@ -125,16 +126,24 @@ const REVIEW_RECYCLE_FILTERS: readonly RecycleTab[] = [
 export function OrdersPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
+  const features = useFeatures()
   const review = useReviewState('orders')
   // 评审面板用「类型:状态」一个值同时决定两个维度，避免出现跨类型的非法筛选
   const reviewScope = review.values.scope ?? 'auto'
   const [scopeType = 'auto', scopeFilter = 'auto'] = reviewScope.split(':')
   const reviewEmpty = review.values.data === 'empty'
+  // 首期不上线回收：开关关闭时忽略一切回收入口
   const forcedTab: OrderTab | null =
-    scopeType === 'sales' ? 'sales' : scopeType === 'recycle' ? 'recycle' : null
+    scopeType === 'sales'
+      ? 'sales'
+      : scopeType === 'recycle' && features.recycle
+        ? 'recycle'
+        : null
 
-  const [tab, setTab] = useState<OrderTab>(
-    () => forcedTab ?? (params.get('type') === 'recycle' ? 'recycle' : 'sales'),
+  const [tab, setTab] = useState<OrderTab>(() =>
+    forcedTab === 'recycle' || (features.recycle && params.get('type') === 'recycle')
+      ? 'recycle'
+      : 'sales',
   )
   // 指示条起始位置：跨重挂载时先落在旧页签，下一帧再滑到新页签
   const [indicatorFrom, setIndicatorFrom] = useState<OrderTab | null>(() =>
@@ -169,7 +178,7 @@ export function OrdersPage() {
   useEffect(() => {
     // 评审面板已指定类型时不跟随 URL，避免面板被路由参数覆盖
     if (forcedTab !== null) return
-    if (typeParam === 'recycle') {
+    if (typeParam === 'recycle' && features.recycle) {
       setTab('recycle')
       // 个人中心可能带系统状态进来，统一折算成用户侧 Tab
       setRecycleFilter(recycleTabOf(statusParam as RecycleStatus) ?? 'all')
@@ -177,7 +186,14 @@ export function OrdersPage() {
     }
     setTab('sales')
     setSalesFilter((statusParam as SalesStatus | null) ?? 'all')
-  }, [typeParam, statusParam, forcedTab])
+  }, [typeParam, statusParam, forcedTab, features.recycle])
+
+  // 评审时关闭回收开关：正在看回收订单也要回落到买金订单
+  useEffect(() => {
+    if (features.recycle) return
+    setTab('sales')
+    setRecycleFilter('all')
+  }, [features.recycle])
 
   // 指示条动画：挂载后记录当前页签，并在下一帧把指示条释放到真实位置
   useEffect(() => {
@@ -261,48 +277,51 @@ export function OrdersPage() {
       onBack={() => navigate(paths.me)}
       contentClassName="space-y-3"
     >
-      <div className="-mx-4 flex items-center justify-between gap-3 px-4 pb-1">
-        <div
-          role="tablist"
-          aria-label="订单类型"
-          className="relative flex flex-1 items-end self-stretch"
-        >
-          {[
-            { key: 'sales' as const, label: '购买订单' },
-            { key: 'recycle' as const, label: '回收订单' },
-          ].map((item) => {
-            const active = tab === item.key
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => switchTab(item.key)}
+      {/* 两类订单并存时才展示类型切换；首期只有买金订单，整行隐藏 */}
+      {features.recycle ? (
+        <div className="-mx-4 flex items-center justify-between gap-3 px-4 pb-1">
+          <div
+            role="tablist"
+            aria-label="订单类型"
+            className="relative flex flex-1 items-end self-stretch"
+          >
+            {[
+              { key: 'sales' as const, label: '购买订单' },
+              { key: 'recycle' as const, label: '回收订单' },
+            ].map((item) => {
+              const active = tab === item.key
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => switchTab(item.key)}
+                  className={cn(
+                    'flex-1 pb-1.5 pt-0 text-body transition-colors',
+                    active
+                      ? 'text-body-strong text-gold-800'
+                      : 'text-muted-foreground active:text-foreground',
+                  )}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+            {/* 指示条：按当前页签平滑滑动到对应半区 */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex">
+              <span
                 className={cn(
-                  'flex-1 pb-1.5 pt-0 text-body transition-colors',
-                  active
-                    ? 'text-body-strong text-gold-800'
-                    : 'text-muted-foreground active:text-foreground',
+                  'flex w-1/2 justify-center transition-transform duration-300 ease-out',
+                  indicatorTab === 'recycle' && 'translate-x-full',
                 )}
               >
-                {item.label}
-              </button>
-            )
-          })}
-          {/* 指示条：按当前页签平滑滑动到对应半区 */}
-          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex">
-            <span
-              className={cn(
-                'flex w-1/2 justify-center transition-transform duration-300 ease-out',
-                indicatorTab === 'recycle' && 'translate-x-full',
-              )}
-            >
-              <span className="h-0.5 w-6 rounded-full bg-gold-700" />
+                <span className="h-0.5 w-6 rounded-full bg-gold-700" />
+              </span>
             </span>
-          </span>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* 状态下划线页签吸顶：滚长列表时始终可切换筛选 */}
       <div className="sticky top-0 z-20 -mx-4 -mt-3 bg-background/95 px-4 backdrop-blur">
@@ -490,9 +509,16 @@ export function OrdersPage() {
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => setToast('售后申请已提交，客服会尽快联系您')}
+                      onClick={() =>
+                        setLogistics({
+                          carrier: order.express?.company ?? '顺丰速运',
+                          trackingNo: order.express?.no ?? 'SF1234567890123',
+                          address: formatShippingAddress(order.address),
+                          groups: DEMO_LOGISTICS_GROUPS,
+                        })
+                      }
                     >
-                      申请售后
+                      查看物流
                     </Button>
                     <Button size="sm" onClick={() => rebuy(order)}>
                       再次购买

@@ -11,12 +11,12 @@ export const TREND_RANGES: { key: TrendRangeKey; label: string }[] = [
   { key: 'year', label: '近一年' },
 ]
 
-export interface TrendPoint {
+interface TrendPoint {
   label: string
   price: number
 }
 
-export interface GoldTrendSeries {
+interface GoldTrendSeries {
   points: TrendPoint[]
   /** 区间内最高 / 最低点，图上打标用 */
   high: TrendPoint

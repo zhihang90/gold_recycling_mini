@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export interface QuickAction {
+interface QuickAction {
   key: string
   label: string
   icon: LucideIcon

@@ -7,7 +7,7 @@
  *   2. src/pages/ 下每个 .tsx 文件 → 必须出现在 manifest（或显式豁免：shared / 内部组件）
  *   3. manifest 所有 id 唯一
  *   4. manifest 所有 path 唯一，且必须是可以静态解析的字面量
- *   5. 带 tab 的路由 → tab.icon 必须是允许值（home/chart/bag/cart/user）
+ *   5. 带 tab 的路由 → tab.icon 必须是允许值（home/chart/gold/cart/user）
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ const MANIFEST = join(ROOT, 'src', 'routes', 'manifest.ts')
 /** 不参与路由注册的页面文件（内部组件 / style-guide 共享模块） */
 const PAGE_EXEMPT = new Set(['style-guide/shared'])
 
-const ALLOWED_TAB_ICONS = new Set(['home', 'chart', 'bag', 'cart', 'user'])
+const ALLOWED_TAB_ICONS = new Set(['home', 'chart', 'gold', 'cart', 'user'])
 
 /** 递归列出 pages/ 下全部 .tsx 相对路径（正斜杠、不带扩展名） */
 function walkPages(dir, base = '') {

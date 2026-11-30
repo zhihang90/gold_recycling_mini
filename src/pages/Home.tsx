@@ -9,12 +9,14 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Truck,
   Users,
+  Wallet,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 
 import {
   Button,
@@ -24,12 +26,14 @@ import {
   PlatformQualificationsCard,
   TabPage,
 } from '@/components'
+import { useFeatures, useIdentity } from '@/lib/features'
 import { useDialogGuard } from '@/lib/useDialogGuard'
+import { useReviewState } from '@/lib/useReviewState'
 import { cn } from '@/lib/utils'
 import { holdingsOverview } from '@/mocks/holdings'
 import { readMember } from '@/mocks/member'
 import { RISK_TEXT } from '@/mocks/market'
-import { loginRedirectState, paths } from '@/routes/paths'
+import { loginRedirectState, paths, routePath } from '@/routes/paths'
 
 /** 顶部会员资质横幅：公示上金所综合类会员资质与 ICP 备案信息 */
 const MEMBER_LICENSE = {
@@ -153,10 +157,21 @@ function PublicityCard() {
 /**
  * 首页：会员资质横幅 + 金价看板 + 平台资质 + 平台公示。
  * 金价看板的行动按钮即回收入口；浏览与估价不需要登录。
+ * 企业身份进入时跳到独立的企业首页，两套页面内容分开维护。
  */
 export function HomePage() {
+  const identity = useIdentity()
+  if (identity === 'enterprise') {
+    return <Navigate to={routePath('home.enterprise')} replace />
+  }
+  return <HomeScreen variant="individual" />
+}
+
+/** 个人 / 企业首页共用的页面骨架；企业首页不展示「我的实物黄金」 */
+export function HomeScreen({ variant }: { variant: 'individual' | 'enterprise' }) {
   const navigate = useNavigate()
   const [riskOpen, setRiskOpen] = useState(false)
+  const features = useFeatures()
 
   return (
     <TabPage>
@@ -209,13 +224,17 @@ export function HomePage() {
         />
       </button>
 
-      <GoldTrendCard />
+      <GoldTrendCard
+        buyLabel={variant === 'enterprise' ? '买金料' : '买金条'}
+        buyPath={variant === 'enterprise' ? routePath('buy.enterprise') : paths.buy}
+      />
 
-      <BuyFlowCard />
+      <BuyFlowCard variant={variant} />
 
-      <HoldingsSnapshotCard />
+      {variant === 'individual' ? <HoldingsSnapshotCard /> : null}
 
-      <GoldRecycleCard />
+      {/* 企业买金到服务点自提，不提供黄金回收；个人身份仍受首期范围开关控制 */}
+      {variant === 'individual' && features.recycle ? <GoldRecycleCard /> : null}
 
       <PublicityCard />
 
@@ -235,14 +254,28 @@ const BUY_FLOW_STEPS = [
   { icon: PackageCheck, label: '签收完成' },
 ]
 
+/** 企业买金流程：企业认证后按克下单，钱包支付后到服务点自提 */
+const ENTERPRISE_BUY_FLOW_STEPS = [
+  { icon: ShieldCheck, label: '企业认证' },
+  { icon: ShoppingBag, label: '选购金条' },
+  { icon: Wallet, label: '钱包支付' },
+  { icon: Store, label: '到店自提' },
+  { icon: PackageCheck, label: '提货完成' },
+]
+
 /** 买金流程指南：置于「我的购金」上方，横向五步展示 */
-function BuyFlowCard() {
+function BuyFlowCard({ variant }: { variant: 'individual' | 'enterprise' }) {
+  const enterprise = variant === 'enterprise'
+  const steps = enterprise ? ENTERPRISE_BUY_FLOW_STEPS : BUY_FLOW_STEPS
+
   return (
     <Card padding="md" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <h2 className="text-card-title text-foreground">买金流程</h2>
         <span className="text-caption text-subtle-foreground">
-          完成实名认证后选购金条，顺丰寄送到家
+          {enterprise
+            ? '完成企业认证后按克重下单，钱包支付后前往服务点自提'
+            : '完成实名认证后选购金条，顺丰寄送到家'}
         </span>
       </div>
       <ol className="relative flex items-start">
@@ -250,7 +283,7 @@ function BuyFlowCard() {
           aria-hidden="true"
           className="absolute left-[10%] right-[10%] top-4 h-px bg-border-subtle"
         />
-        {BUY_FLOW_STEPS.map((step) => {
+        {steps.map((step) => {
           const Icon = step.icon
           return (
             <li
@@ -272,7 +305,17 @@ function BuyFlowCard() {
 /** 我的购金：未登录只留空值与登录引导，登录后展示账面汇总并可进入资产页 */
 function HoldingsSnapshotCard() {
   const navigate = useNavigate()
-  const member = readMember()
+  const { values } = useReviewState('home')
+  const realMember = readMember()
+  /** 评审优先：guest 强制无 member，member 强制有 member，auto 跟随真实 */
+  const member =
+    values.account === 'guest'
+      ? null
+      : values.account === 'member'
+        ? realMember ?? { phone: '13800138000' }
+        : realMember
+  /** 未登录不展示资产卡，避免用空数据占用首屏 */
+  if (!member) return null
   const overview = member ? holdingsOverview() : null
   const metrics = overview
     ? [
@@ -295,17 +338,17 @@ function HoldingsSnapshotCard() {
   return (
     <Card padding="md" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-card-title text-foreground">我的购金</h2>
+        <h2 className="text-card-title text-foreground">我的实物黄金</h2>
         <button
           type="button"
           onClick={() =>
             member
-              ? navigate(paths.meHoldings)
+              ? navigate(paths.meGold)
               : navigate(paths.login, { state: loginRedirectState() })
           }
           className="flex shrink-0 items-center gap-0.5 text-caption text-gold-700"
         >
-          {member ? '我的资产' : '登录后查看我的资产'}
+          {member ? '查看明细' : '登录后查看明细'}
           <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>

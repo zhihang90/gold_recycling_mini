@@ -1,15 +1,13 @@
 import { Check } from 'lucide-react'
 
-export interface StepItem {
+interface StepItem {
   key: string
   title: string
-  /** 小圆点下方补充图标（可选，用于"人脸"、"打款"等有独立含义的节点） */
-  icon?: React.ReactNode
   /** hover 气泡提示（可选，不传则使用 title） */
   hint?: string
 }
 
-export interface StepProgressProps {
+interface StepProgressProps {
   steps: StepItem[]
   /** 当前步骤 index（0-based） */
   currentIndex: number
@@ -23,9 +21,11 @@ export interface StepProgressProps {
  * 横向步骤进度条：金融/银行风格 + 交互增强。
  *
  * 节点状态：
- *   - ✓ 已完成：金底白勾 + 金色连线 +  hover 时显示"✓ 已完成"
- *   - ● 进行中：金圈高亮 + ring 光圈 + 金色右连线 + hover 放大 tooltip
- *   - ○ 未到达：灰圈 + 灰色连线 + hover 提示"待完成"
+ *   - ✓ 已完成：金底白勾 + 金色连线
+ *   - ● 进行中：浅金实心 + 金色描边 + 金色序号
+ *   - ○ 未到达：白底灰描边 + 灰色序号
+ *
+ * 连线只表达「已走到」：当前步骤及其之前为金色，其后保持灰色，不提前显示进度。
  *
  * 交互：
  *   - 鼠标悬停：节点轻微上浮 + 阴影加深 + 浏览器 title tooltip
@@ -36,39 +36,30 @@ export function StepProgress({ steps, currentIndex, completedIndices, onStepClic
   const isCurrent = (i: number) => i === currentIndex
 
   return (
-    <div className="bg-card border-b border-divider">
-      <div className="flex items-start px-2 pt-3 pb-2">
+    <div className="bg-card border-b border-border-subtle">
+      <div className="flex items-start px-3 pt-4 pb-3">
         {steps.map((step, i) => {
           const completed = isCompleted(i)
           const current = isCurrent(i)
-          const active = completed || current
 
           // hover 时显示的气泡文案
           const tooltip =
             step.hint ??
             (completed
-              ? `✓ 第 ${i + 1} 步已完成：${step.title}`
+              ? `第 ${i + 1} 步已完成：${step.title}`
               : current
                 ? `当前第 ${i + 1} 步：${step.title}`
                 : `第 ${i + 1} 步：${step.title}（待完成）`)
 
-          // 左半段（连向前一个节点）的颜色
+          // 左半段（连向前一个节点）与右半段（连向后一个节点）：只标记已经走到的区间
           const leftHalfColor =
-            i === 0
-              ? 'bg-transparent'
-              : isCompleted(i - 1) || completed
-                ? 'bg-gold-500'
-                : 'bg-border'
-
-          // 右半段（连向后一个节点）的颜色
+            i === 0 ? 'bg-transparent' : i <= currentIndex ? 'bg-gold-500' : 'bg-icon-muted/30'
           const rightHalfColor =
             i === steps.length - 1
               ? 'bg-transparent'
-              : completed || current
-                ? isCompleted(i + 1) || current
-                  ? 'bg-gold-500'
-                  : 'bg-gold-400/50'
-                : 'bg-border'
+              : i + 1 <= currentIndex
+                ? 'bg-gold-500'
+                : 'bg-icon-muted/30'
 
           const clickable = !!onStepClick
 
@@ -101,16 +92,17 @@ export function StepProgress({ steps, currentIndex, completedIndices, onStepClic
                 />
               )}
 
-              {/* 状态圆点：hover 上浮 + 发光 */}
+              {/* 状态圆点：三种状态用“描边 → 浅金实心 → 金色勾”递进 */}
               <div
+                aria-current={current ? 'step' : undefined}
                 className={[
                   'relative z-10 flex h-7 w-7 items-center justify-center rounded-full transition-all duration-200',
                   clickable ? 'group-hover:-translate-y-0.5' : '',
                   completed
-                    ? 'bg-gold-500 text-white ring-2 ring-gold-500/20 group-hover:ring-4 group-hover:ring-gold-500/35 group-hover:scale-110'
+                    ? 'bg-gold-500 text-white group-hover:ring-4 group-hover:ring-gold-500/20'
                     : current
-                      ? 'bg-gold-500/15 text-gold-700 ring-2 ring-gold-500 ring-offset-2 ring-offset-card scale-110 group-hover:ring-4'
-                      : 'bg-surface-2 text-icon-muted group-hover:bg-surface-1 group-hover:text-foreground group-hover:ring-2 group-hover:ring-gold-300/60',
+                      ? 'bg-accent text-gold-700 ring-2 ring-gold-500 ring-offset-2 ring-offset-card group-hover:ring-4'
+                      : 'bg-card text-subtle-foreground ring-1 ring-border group-hover:text-foreground group-hover:ring-gold-400',
                 ].join(' ')}
               >
                 {completed ? (
@@ -120,13 +112,15 @@ export function StepProgress({ steps, currentIndex, completedIndices, onStepClic
                 )}
               </div>
 
-              {/* 步骤标题：hover 加粗 */}
+              {/* 步骤标题：当前步骤加粗，已完成/未完成用不同灰度区分 */}
               <p
                 className={[
-                  'mt-1.5 max-w-[72px] text-center text-micro leading-tight truncate transition-all',
-                  active
-                    ? 'text-foreground font-medium'
-                    : 'text-icon-muted group-hover:text-foreground group-hover:font-medium',
+                  'mt-2 w-full truncate px-0.5 text-center text-caption leading-tight transition-all',
+                  current
+                    ? 'text-foreground font-semibold'
+                    : completed
+                      ? 'text-foreground'
+                      : 'text-subtle-foreground',
                 ].join(' ')}
               >
                 {step.title}

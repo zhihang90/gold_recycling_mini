@@ -4,7 +4,7 @@ import { CircleCheck } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
-export type PickerOption = {
+type PickerOption = {
   value: string
   label: string
   description?: string

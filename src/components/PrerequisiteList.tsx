@@ -5,7 +5,7 @@ import { Button } from './Button'
 
 export type PrerequisiteState = 'done' | 'pending' | 'exempt'
 
-export type PrerequisiteItem = {
+type PrerequisiteItem = {
   key: string
   title: string
   description?: string

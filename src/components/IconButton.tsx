@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type IconButtonVariant = 'ghost' | 'outline'
+type IconButtonVariant = 'ghost' | 'outline'
 
 const VARIANT: Record<IconButtonVariant, string> = {
   ghost: 'bg-transparent text-foreground active:bg-surface-2',

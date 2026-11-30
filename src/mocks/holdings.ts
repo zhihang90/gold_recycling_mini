@@ -1,4 +1,7 @@
-/** 持仓与资金：首版为静态演示数据，登录后展示 */
+/** 持仓与资金：按账号隔离，首次进入由 accountSeed 播种 */
+
+import { STORAGE_KEYS } from './keys'
+import { readSession } from './storage'
 
 export interface HoldingLot {
   id: string
@@ -8,8 +11,6 @@ export interface HoldingLot {
   spec: string
   /** 重量（克） */
   grams: number
-  /** 买入单价（元/克） */
-  buyPrice: number
   /** 当前市值（元） */
   marketValue: number
   /** 买入成本（元） */
@@ -17,9 +18,6 @@ export interface HoldingLot {
   /** 买入时间 */
   boughtAt: string
 }
-
-/** 账户可用余额（元） */
-export const HOLDINGS_BALANCE = 5000
 
 /** 资金流水场景：购金、充值、提现、回收到账、售后退款 */
 export type LedgerScene = 'purchase' | 'recharge' | 'withdraw' | 'recycle' | 'refund'
@@ -42,6 +40,16 @@ export interface LedgerEntry {
 
 /** 资金流水演示：覆盖成功、处理中、已退回三类结果 */
 export const HOLDINGS_LEDGER: LedgerEntry[] = [
+  {
+    id: 'lg-20261126-recharge',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-26 10:12:08',
+    amount: 1000,
+    statusText: '交易成功',
+    statusTone: 'success',
+  },
   {
     id: 'lg-20261124-withdraw',
     scene: 'withdraw',
@@ -96,7 +104,7 @@ export const HOLDINGS_LEDGER: LedgerEntry[] = [
     id: 'lg-20261110-recharge',
     scene: 'recharge',
     title: '充值',
-    meta: '微信支付',
+    meta: '专属收款账号',
     at: '2026-11-10 18:22:41',
     amount: 10000,
     statusText: '交易成功',
@@ -110,14 +118,13 @@ export const HOLDINGS_LOTS: HoldingLot[] = [
     name: '中国黄金 投资金条',
     spec: '50克',
     grams: 50,
-    buyPrice: 608.5,
     marketValue: 30525,
     cost: 30425,
     boughtAt: '2026-11-07 15:20:49',
   },
 ]
 
-export interface HoldingsOverview {
+interface HoldingsOverview {
   /** 持仓总重量（克） */
   grams: number
   /** 当前市值（元） */
@@ -126,21 +133,29 @@ export interface HoldingsOverview {
   cost: number
   /** 持仓盈亏（元） */
   profit: number
-  /** 收益率（%） */
-  profitRate: number
+}
+
+/** 当前账号的持仓金条 */
+export function readHoldingLots(): HoldingLot[] {
+  return readSession<HoldingLot[]>(STORAGE_KEYS.HOLDINGS_LOTS) ?? []
+}
+
+/** 当前账号的资金流水 */
+export function readHoldingLedger(): LedgerEntry[] {
+  return readSession<LedgerEntry[]>(STORAGE_KEYS.HOLDINGS_LEDGER) ?? []
 }
 
 /** 汇总持仓：重量、市值、盈亏与收益率 */
 export function holdingsOverview(): HoldingsOverview {
-  const grams = HOLDINGS_LOTS.reduce((sum, lot) => sum + lot.grams, 0)
-  const marketValue = HOLDINGS_LOTS.reduce((sum, lot) => sum + lot.marketValue, 0)
-  const cost = HOLDINGS_LOTS.reduce((sum, lot) => sum + lot.cost, 0)
+  const lots = readHoldingLots()
+  const grams = lots.reduce((sum, lot) => sum + lot.grams, 0)
+  const marketValue = lots.reduce((sum, lot) => sum + lot.marketValue, 0)
+  const cost = lots.reduce((sum, lot) => sum + lot.cost, 0)
   const profit = marketValue - cost
   return {
     grams,
     marketValue,
     cost,
     profit,
-    profitRate: cost > 0 ? (profit / cost) * 100 : 0,
   }
 }

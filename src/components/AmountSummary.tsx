@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { Card } from './Card'
 import { PriceText } from './PriceText'
 
-export interface AmountSummaryRow {
+interface AmountSummaryRow {
   label: string
   /** 负数自动显示为 −¥；也可传 prefix 覆盖 */
   value: number

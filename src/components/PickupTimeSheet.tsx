@@ -8,7 +8,7 @@ export interface PickupTimeSlot {
   slot: string
 }
 
-export interface PickupDay {
+interface PickupDay {
   label: string
   weekday: string
   date: string
@@ -17,7 +17,7 @@ export interface PickupDay {
 const DAY_LABELS = ['今天', '明天', '后天']
 
 /** 可选时段：早 9 点到晚 8 点，每小时一档 */
-export const PICKUP_TIME_SLOTS = [
+const PICKUP_TIME_SLOTS = [
   '09:00-10:00',
   '10:00-11:00',
   '11:00-12:00',
@@ -32,7 +32,7 @@ export const PICKUP_TIME_SLOTS = [
 ]
 
 /** 今天 / 明天 / 后天，附带星期与日期文案 */
-export function buildPickupDays(base = new Date()): PickupDay[] {
+function buildPickupDays(base = new Date()): PickupDay[] {
   return DAY_LABELS.map((label, index) => {
     const day = new Date(base)
     day.setDate(day.getDate() + index)

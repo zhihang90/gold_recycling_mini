@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { FieldFrame } from './FieldFrame'
 import { fieldDescribedBy } from './fieldIds'
 
-export interface SelectOption {
+interface SelectOption {
   value: string
   label: string
   disabled?: boolean

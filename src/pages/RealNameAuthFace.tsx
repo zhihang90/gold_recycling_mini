@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ScanFace } from 'lucide-react'
-import { DetailPage, Toast } from '@/components'
+import { Button, PersonalKycStepPage, Toast } from '@/components'
 import { cn } from '@/lib/utils'
+import { useIsDesktop } from '@/lib/useReviewState'
 import {
-  clearPendingRealNameAuth,
+  markPendingRealNameFaceVerified,
   readMember,
   readPendingRealNameAuth,
   saveMember,
-  submitRealNameAuth,
+  savePendingRealNameAuth,
 } from '@/mocks/member'
-import { paths } from '@/routes/paths'
+import { routePath } from '@/routes/paths'
 
 const STEPS = ['正对屏幕', '张张嘴', '点点头'] as const
 
@@ -23,11 +24,14 @@ type Stage = 'scanning' | 'success'
 export function RealNameAuthFacePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const redirect = searchParams.get('redirect') ?? paths.me
+  const redirect = searchParams.get('redirect')
+  const esignPath = `${routePath('me.auth.esign')}${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`
   const [auth] = useState(() => readPendingRealNameAuth() ?? FALLBACK_AUTH)
   const [stage, setStage] = useState<Stage>('scanning')
   const [step, setStep] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
+  /** PC 原型评审停在成功态，不自动跳走；手机端保留真实流程的自动返回 */
+  const isDesktop = useIsDesktop()
 
   useEffect(() => {
     const timers: number[] = []
@@ -40,25 +44,36 @@ export function RealNameAuthFacePage() {
     at(() => {
       try {
         if (!readMember()) saveMember(auth.phone)
-        submitRealNameAuth(auth.name, auth.idNo)
-        clearPendingRealNameAuth()
+        if (!readPendingRealNameAuth()) savePendingRealNameAuth(auth)
+        markPendingRealNameFaceVerified()
 
         setStage('success')
-        setToast('认证成功')
-        at(() => navigate(redirect, { replace: true }), 1400)
+        setToast('人脸识别成功')
+        if (!isDesktop) at(() => navigate(esignPath, { replace: true }), 1400)
       } catch (err) {
         setToast(err instanceof Error ? err.message : '认证失败，请重试')
       }
     }, 5200)
 
     return () => timers.forEach((id) => window.clearTimeout(id))
-  }, [auth, navigate, redirect])
+  }, [auth, esignPath, isDesktop, navigate])
 
   return (
-    <DetailPage title="人脸识别" onBack={() => navigate(-1)}>
+    <PersonalKycStepPage
+      title="人脸识别"
+      step="face"
+      completedIndices={stage === 'success' ? [0, 1] : [0]}
+      footer={
+        stage === 'success' ? (
+          <Button size="lg" block onClick={() => navigate(esignPath, { replace: true })}>
+            下一步：开通电子签
+          </Button>
+        ) : null
+      }
+    >
       <div className="flex items-center justify-between text-caption text-subtle-foreground">
-        <span>实名认证 · 人脸识别</span>
-        <span>活体检测中</span>
+        <span>第 2 步 · 共 4 步</span>
+        <span>{stage === 'success' ? '人脸核验完成' : '活体检测中'}</span>
       </div>
 
       <div className="relative mx-auto aspect-3/4 w-full max-w-72 overflow-hidden rounded-lg bg-ink-900">
@@ -122,6 +137,6 @@ export function RealNameAuthFacePage() {
       </div>
 
       <Toast open={toast !== null} message={toast ?? ''} onClose={() => setToast(null)} />
-    </DetailPage>
+    </PersonalKycStepPage>
   )
 }

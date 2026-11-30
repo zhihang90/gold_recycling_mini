@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useRouteBack } from '@/hooks/useRouteBack'
 import { cn } from '@/lib/utils'
 
 export function PageHeader({
@@ -16,7 +16,7 @@ export function PageHeader({
   showBack?: boolean
   className?: string
 }) {
-  const navigate = useNavigate()
+  const routeBack = useRouteBack()
 
   return (
     <header
@@ -30,7 +30,7 @@ export function PageHeader({
           {showBack ? (
             <button
               type="button"
-              onClick={() => (onBack ? onBack() : navigate(-1))}
+              onClick={() => (onBack ? onBack() : routeBack())}
               aria-label="返回"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition active:bg-surface-2"
             >

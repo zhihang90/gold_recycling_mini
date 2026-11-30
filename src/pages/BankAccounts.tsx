@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CreditCard, Plus, X } from 'lucide-react'
 
@@ -12,6 +12,7 @@ import {
   TextLink,
   Toast,
 } from '@/components'
+import { useReviewState } from '@/lib/useReviewState'
 import {
   MAX_BANK_ACCOUNTS,
   maskCardNo,
@@ -23,16 +24,78 @@ import {
 } from '@/mocks/bankAccounts'
 import { paths } from '@/routes/paths'
 
+/** 评审面板用的演示数据：3 张不同银行的卡 */
+const REVIEW_MULTI_ACCOUNTS: BankAccount[] = [
+  {
+    id: 'bank-pingan',
+    holder: '张三',
+    cardNo: '6225380067119455',
+    bank: '平安银行',
+    city: '广东 深圳',
+    isDefault: true,
+  },
+  {
+    id: 'bank-cmb',
+    holder: '张三',
+    cardNo: '6222023328888821',
+    bank: '招商银行',
+    city: '广东 深圳',
+    isDefault: false,
+  },
+  {
+    id: 'bank-icbc',
+    holder: '张三',
+    cardNo: '6212263339993390',
+    bank: '中国工商银行',
+    city: '广东 深圳',
+    isDefault: false,
+  },
+]
+
 /**
  * 收款账户列表：展示本人已绑定的银行卡，支持设为默认与删除。
  * 账户由「我的 → 收款账户」进入；新增走独立路由，保证一屏一任务。
  */
 export function BankAccountsPage() {
   const navigate = useNavigate()
-  const [accounts, setAccounts] = useState<BankAccount[]>(() => readBankAccounts())
+  const { values } = useReviewState('me.accounts')
+  const realAccounts = readBankAccounts()
+  /** 评审优先：list 选项决定展示的银行卡数量 */
+  const initialAccounts = (() => {
+    switch (values.list) {
+      case 'empty':
+        return []
+      case 'one':
+        return realAccounts.slice(0, 1)
+      case 'multi':
+        return REVIEW_MULTI_ACCOUNTS
+      default:
+        return realAccounts
+    }
+  })()
+  const [accounts, setAccounts] = useState<BankAccount[]>(initialAccounts)
   const [managing, setManaging] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+
+  /** 评审面板切换时同步 accounts */
+  useEffect(() => {
+    switch (values.list) {
+      case 'empty':
+        setAccounts([])
+        break
+      case 'one':
+        setAccounts(realAccounts.slice(0, 1))
+        break
+      case 'multi':
+        setAccounts(REVIEW_MULTI_ACCOUNTS)
+        break
+      default:
+        setAccounts(realAccounts)
+    }
+    setManaging(false)
+    setPendingDelete(null)
+  }, [values.list])
 
   const target = accounts.find((account) => account.id === pendingDelete) ?? null
   const full = accounts.length >= MAX_BANK_ACCOUNTS

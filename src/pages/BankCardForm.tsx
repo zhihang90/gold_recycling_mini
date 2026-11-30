@@ -41,7 +41,6 @@ export function BankCardFormPage() {
   const [city, setCity] = useState('')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
-  const [codeSent, setCodeSent] = useState(false)
   const [codeCountdown, setCodeCountdown] = useState(0)
   const [cityOpen, setCityOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(true)
@@ -87,7 +86,6 @@ export function BankCardFormPage() {
       setToast('请输入正确的手机号')
       return
     }
-    setCodeSent(true)
     setCodeCountdown(60)
     setToast(`验证码已发送至 ${phone}`)
   }

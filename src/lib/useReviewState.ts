@@ -7,6 +7,8 @@ const DESKTOP_QUERY = '(min-width: 900px)'
 const STORAGE_PREFIX = 'review-state:'
 const PARAM_PREFIX = 'rv_'
 const CHANGE_EVENT = 'review-state:change'
+/** 没有登记评审状态的路由复用同一空数组，避免每次渲染产生新引用 */
+const EMPTY_GROUPS: ReviewStateGroup[] = []
 
 interface ReviewStateChange {
   routeId: string
@@ -41,6 +43,23 @@ function optionValues(group: ReviewStateGroup) {
   return [...group.options.map((option) => option.value), ...sectionValues]
 }
 
+/** 依赖组命中禁用取值时，本组回落到默认值，避免出现「未登录 + 已实名」这类矛盾组合 */
+function normalizeGroups(
+  groups: ReviewStateGroup[],
+  values: Record<string, string>,
+): Record<string, string> {
+  const next = { ...values }
+  groups.forEach((group) => {
+    const disabled = Object.entries(group.disabledWhen ?? {}).some(([id, list]) =>
+      list.includes(next[id] ?? ''),
+    )
+    if (disabled && next[group.id] !== group.defaultValue) {
+      next[group.id] = group.defaultValue
+    }
+  })
+  return next
+}
+
 function readStored(routeId: string): Record<string, string> {
   try {
     const raw = sessionStorage.getItem(`${STORAGE_PREFIX}${routeId}`)
@@ -65,13 +84,14 @@ function resolveInitial(
   enabled: boolean,
 ): Record<string, string> {
   const stored = enabled ? readStored(routeId) : {}
-  return groups.reduce<Record<string, string>>((result, group) => {
+  const resolved = groups.reduce<Record<string, string>>((result, group) => {
     const fromUrl = searchParams.get(`${PARAM_PREFIX}${group.id}`)
     const candidate = fromUrl ?? stored[group.id]
     result[group.id] =
       candidate && optionValues(group).includes(candidate) ? candidate : group.defaultValue
     return result
   }, {})
+  return enabled ? normalizeGroups(groups, resolved) : resolved
 }
 
 /**
@@ -79,7 +99,7 @@ function resolveInitial(
  * 只影响展示分支，不写入任何业务数据。
  */
 export function useReviewState(routeId: string) {
-  const groups = REVIEW_STATES[routeId] ?? []
+  const groups = REVIEW_STATES[routeId] ?? EMPTY_GROUPS
   const isDesktop = useIsDesktop()
   const [searchParams, setSearchParams] = useSearchParams()
   const [storedValues, setStoredValues] = useState<Record<string, string>>(() =>
@@ -96,6 +116,12 @@ export function useReviewState(routeId: string) {
     return () => window.removeEventListener(CHANGE_EVENT, handler)
   }, [isDesktop, routeId])
 
+  /** URL 变化（浏览器前进/后退、手动改地址）时重新解析，保证面板与页面状态一致 */
+  useEffect(() => {
+    if (!isDesktop) return
+    setStoredValues(resolveInitial(groups, routeId, searchParams, true))
+  }, [groups, isDesktop, routeId, searchParams])
+
   const values = useMemo(() => {
     if (isDesktop) return storedValues
     return groups.reduce<Record<string, string>>((result, group) => {
@@ -110,18 +136,23 @@ export function useReviewState(routeId: string) {
       const group = groups.find((item) => item.id === groupId)
       if (!group || !optionValues(group).includes(value)) return
 
-      const nextValues = { ...storedValues, [groupId]: value }
+      const nextValues = normalizeGroups(groups, { ...storedValues, [groupId]: value })
       setStoredValues(nextValues)
       writeStored(routeId, nextValues)
       emitChange(routeId, nextValues)
 
       const nextParams = new URLSearchParams(searchParams)
-      const key = `${PARAM_PREFIX}${groupId}`
-      if (value === group.defaultValue) {
-        nextParams.delete(key)
-      } else {
-        nextParams.set(key, value)
-      }
+      /** 同步本次改动与因联动被重置的依赖组，其余组的参数保持不变 */
+      groups.forEach((item) => {
+        if (item.id !== groupId && nextValues[item.id] === storedValues[item.id]) return
+        const key = `${PARAM_PREFIX}${item.id}`
+        const nextValue = nextValues[item.id] ?? item.defaultValue
+        if (nextValue === item.defaultValue) {
+          nextParams.delete(key)
+        } else {
+          nextParams.set(key, nextValue)
+        }
+      })
       setSearchParams(nextParams, { replace: true })
     },
     [groups, isDesktop, routeId, searchParams, setSearchParams, storedValues],

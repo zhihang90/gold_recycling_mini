@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useRouteBack } from '@/hooks/useRouteBack'
 import { ENTERPRISE_KYC_STEPS, type EnterpriseStepKey } from '@/hooks/useEnterpriseKyc'
 import { Button } from './Button'
 import { DetailPage } from './DetailPage'
@@ -32,6 +33,7 @@ export function EnterpriseKycStepPage({
   showCurrentCompleted = false,
 }: EnterpriseKycStepPageProps) {
   const navigate = useNavigate()
+  const routeBack = useRouteBack()
   const currentIndex = ENTERPRISE_KYC_STEPS.findIndex((item) => item.key === step)
   // 只勾选当前步骤之前的已完成项，避免停留在前面步骤时后面步骤提前打钩
   const visibleCompleted = showCurrentCompleted
@@ -54,7 +56,7 @@ export function EnterpriseKycStepPage({
         variant="tertiary"
         size="lg"
         className="flex-1"
-        onClick={() => (prevPath ? navigate(prevPath) : navigate(-1))}
+        onClick={() => (prevPath ? navigate(prevPath) : routeBack())}
       >
         上一步
       </Button>

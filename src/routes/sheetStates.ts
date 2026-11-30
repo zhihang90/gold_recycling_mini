@@ -5,7 +5,7 @@ import { paths } from './paths'
  * 左侧「弹层状态」分组与 /style-guide/states 总览页都从这份清单派生，
  * 新增弹层状态只需要在这里补一条，不涉及路由注册。
  */
-export interface SheetStateMeta {
+interface SheetStateMeta {
   id: string
   /** 左栏与总览页展示的名称 */
   label: string

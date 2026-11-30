@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { PriceText } from './PriceText'
 
-export type FormulaFactor = { label: string; value: string; unit?: string }
-export type FormulaDeduction = { label: string; value: string }
+type FormulaFactor = { label: string; value: string; unit?: string }
+type FormulaDeduction = { label: string; value: string }
 
 /**
  * 计价公式条：把「怎么算出来的」摊开，纯展示，不做任何计算。

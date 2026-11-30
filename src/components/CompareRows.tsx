@@ -1,9 +1,9 @@
 import { cn } from '@/lib/utils'
 
-export type CompareColumn = { key: string; label: string }
-export type CompareValue = string | number | null | undefined
+type CompareColumn = { key: string; label: string }
+type CompareValue = string | number | null | undefined
 
-export type CompareRow = {
+type CompareRow = {
   label: string
   /** 顺序与 columns 一致；null / undefined / 空串统一渲染为「—」 */
   values: CompareValue[]

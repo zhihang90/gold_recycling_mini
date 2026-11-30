@@ -4,6 +4,7 @@ import { Check, ScanFace } from 'lucide-react'
 
 import { EnterpriseKycStepPage, Toast } from '@/components'
 import { cn } from '@/lib/utils'
+import { useIsDesktop } from '@/lib/useReviewState'
 import { getCompletedIndices, useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
 import { readMember, saveEnterpriseKycDraft } from '@/mocks/member'
 import { paths } from '@/routes/paths'
@@ -25,6 +26,8 @@ export function EnterpriseFaceVerifyPage() {
   const [stage, setStage] = useState<Stage>('scanning')
   const [step, setStep] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
+  /** PC 原型评审停在成功态，不自动跳转；手机端保留真实流程 */
+  const isDesktop = useIsDesktop()
 
   // 企业认证仅要求登录，不依赖个人实名认证
   useEffect(() => {
@@ -47,13 +50,13 @@ export function EnterpriseFaceVerifyPage() {
         // 写回 enterprise KYC：人脸识别通过
         const updated = saveEnterpriseKycDraft({
           ...draft,
-          legal: { ...draft.legal, faceVerified: true, faceScore: 96 },
+          legal: { ...draft.legal, faceVerified: true },
         })
         void updated
         setStage('success')
         setToast('认证成功')
-        // 自动跳转到下一个企业 KYC 步骤
-        at(() => navigate(paths.meEnterpriseStepBank, { replace: true }), 1400)
+        // 自动跳转到下一个企业 KYC 步骤（PC 评审停留）
+        if (!isDesktop) at(() => navigate(paths.meEnterpriseStepBank, { replace: true }), 1400)
       } catch (err) {
         setToast(err instanceof Error ? err.message : '认证失败，请重试')
       }
@@ -74,7 +77,6 @@ export function EnterpriseFaceVerifyPage() {
       step="face"
       completedIndices={effectiveCompleted}
       footer={null}
-      onBack={() => navigate(-1)}
     >
       <div className="flex items-center justify-between text-caption text-subtle-foreground">
         <span>第 2 步 · 共 5 步</span>

@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { marked } from 'marked'
 import { Button, DetailPage } from '@/components'
+import { useRouteBack } from '@/hooks/useRouteBack'
 import userAgreementMd from '../../docs/agreements/user-agreement.md?raw'
 import privacyPolicyMd from '../../docs/agreements/privacy-policy.md?raw'
 
@@ -20,7 +21,7 @@ type AgreementKind = keyof typeof DOC
  */
 export function AgreementDocPage() {
   const { pathname } = useLocation()
-  const navigate = useNavigate()
+  const routeBack = useRouteBack()
 
   // 匹配 5 条路由到两种 markdown 文档
   const kind: AgreementKind =
@@ -29,7 +30,7 @@ export function AgreementDocPage() {
   const html = useMemo(() => marked.parse(raw, { async: false }) as string, [raw])
 
   const footer = (
-    <Button size="lg" className="w-full" onClick={() => navigate(-1)}>
+    <Button size="lg" className="w-full" onClick={routeBack}>
       我已知晓并同意
     </Button>
   )

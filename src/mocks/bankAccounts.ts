@@ -34,7 +34,7 @@ export function readBankAccounts(): BankAccount[] {
   return Array.isArray(stored) ? stored : SEED_ACCOUNTS
 }
 
-export function writeBankAccounts(accounts: BankAccount[]) {
+function writeBankAccounts(accounts: BankAccount[]) {
   writeSession(STORAGE_KEYS.BANK_ACCOUNTS, accounts)
 }
 

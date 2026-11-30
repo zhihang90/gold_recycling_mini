@@ -9,7 +9,7 @@ const STATUS = {
   info: { icon: Info, className: 'bg-info/10 text-info' },
 } as const
 
-export type ResultStatusKind = keyof typeof STATUS
+type ResultStatusKind = keyof typeof STATUS
 
 /**
  * 流程结果页：提交成功、电子签完成、支付成功 / 失败、退回完成。

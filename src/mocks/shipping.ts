@@ -1,18 +1,4 @@
 import type { RuleSection } from '@/components/RuleSheet'
-import type { TabItem } from '@/components/SegmentedTabs'
-
-export const PICKUP_SLOTS = [
-  { value: 'day1-am', label: '明天 09:00-12:00' },
-  { value: 'day1-pm', label: '明天 14:00-18:00' },
-  { value: 'day2-am', label: '后天 09:00-12:00' },
-  { value: 'day2-pm', label: '后天 14:00-18:00' },
-]
-
-export const GOLD_SOURCES: TabItem[] = [
-  { value: 'self', label: '自购' },
-  { value: 'gift', label: '他人赠与' },
-  { value: 'activity', label: '活动获得' },
-]
 
 /** 首期仅邮寄回收，运保费规则与寄件页共用一份文案 */
 export const SHIPPING_RULES: RuleSection[] = [

@@ -59,23 +59,21 @@ function CategoryItem({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-caption transition',
+        'flex w-full items-center justify-center rounded-md px-1 py-2 text-caption transition',
         active
           ? 'bg-price/10 text-price font-medium'
           : 'text-subtle-foreground active:bg-surface-2',
       )}
     >
-      <span>{label}</span>
-      {count > 0 ? (
-        <span
-          className={cn(
-            'inline-flex min-w-[16px] items-center justify-center rounded-full px-1 text-micro leading-none',
-            active ? 'bg-price text-paper' : 'bg-destructive text-paper',
-          )}
-        >
-          {count > 99 ? '99+' : count}
-        </span>
-      ) : null}
+      <span className="relative whitespace-nowrap">
+        {label}
+        {count > 0 ? (
+          <span
+            aria-hidden="true"
+            className="absolute -right-2 -top-0.5 h-1.5 w-1.5 rounded-full bg-destructive"
+          />
+        ) : null}
+      </span>
     </button>
   )
 }
@@ -352,13 +350,11 @@ export function MessagesPage() {
     navigate(message.orderLink ?? messageDetailPath(message.id))
   }
 
-  const isAlertView = filter === 'alert' || filter === 'all'
   const alertOnly = filter === 'alert'
 
   return (
     <DetailPage
       title="消息中心"
-      onBack={() => navigate(-1)}
       contentClassName="p-0"
       right={
         totalUnread > 0 ? (

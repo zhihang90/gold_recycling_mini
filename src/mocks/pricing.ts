@@ -3,9 +3,9 @@ import { round2 } from '@/lib/money'
 import { BAR_PRICE_TIERS, getLivePrice, getMarketLastUpdatedAt, simulateMarketTick } from './market'
 
 /** 全站唯一金价口径：上金所 Au99.99（元/克） */
-export const GOLD_PRICE_CODE = 'au9999'
+const GOLD_PRICE_CODE = 'au9999'
 /** 实时报价刷新间隔（毫秒） */
-export const GOLD_PRICE_TICK_MS = 3000
+const GOLD_PRICE_TICK_MS = 3000
 
 /** 当前实时金价（元/克） */
 export function currentGoldPrice() {
@@ -27,18 +27,13 @@ export function feePerGram(grams: number) {
   return fee
 }
 
-/** 克单价 = 实时金价 + 该克重档位的单克工费 */
-export function unitPriceOf(grams: number, livePrice = currentGoldPrice()) {
-  return round2(livePrice + feePerGram(grams))
-}
-
 /** 销售价 = 克重 ×（实时金价 + 该克重档位的单克工费） */
 export function salePriceOf(grams: number, livePrice = currentGoldPrice()) {
   return round2(grams * (livePrice + feePerGram(grams)))
 }
 
 /** 回收服务费：按实时金价的 2% 扣减 */
-export const RECYCLE_SERVICE_RATE = 0.02
+const RECYCLE_SERVICE_RATE = 0.02
 
 /** 回收价 = 实时金价 ×（1 - 服务费比例） */
 export function recyclePriceOf(livePrice = currentGoldPrice()) {

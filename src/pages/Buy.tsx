@@ -57,7 +57,11 @@ export function BuyPage() {
         </div>
         <div className="mt-1.5 flex items-end justify-between gap-2">
           <div className="flex items-baseline gap-1">
-            <span className="text-[34px] leading-none font-semibold tabular tracking-tight">
+            <span
+              className={
+                'text-[34px] leading-none font-semibold tabular tracking-tight' // ui-allow
+              }
+            >
               {liveAu.price.toFixed(2)}
             </span>
             <span className="text-caption text-gold-50/70">元/克</span>

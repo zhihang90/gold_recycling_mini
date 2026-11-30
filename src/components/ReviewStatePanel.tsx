@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { Button, Chip, ChipRow, IconButton, TextLink } from '@/components'
 import { useReviewState } from '@/lib/useReviewState'
@@ -22,14 +22,16 @@ export function ReviewStatePanel() {
 function OptionChip({
   option,
   active,
+  disabled,
   onClick,
 }: {
   option: ReviewStateOption
   active: boolean
+  disabled?: boolean
   onClick: () => void
 }) {
   return (
-    <Chip active={active} onClick={onClick}>
+    <Chip active={active} disabled={disabled} onClick={onClick}>
       {option.label}
     </Chip>
   )
@@ -37,23 +39,57 @@ function OptionChip({
 
 function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
   const { groups, values, setValue, reset, active, isDesktop } = useReviewState(route.id)
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  /** 恢复默认：当前页回到默认态，同时清空其他页面残留的评审状态 */
+  const resetAll = () => {
+    reset()
+    try {
+      Object.keys(sessionStorage)
+        .filter((key) => key.startsWith('review-state:'))
+        .forEach((key) => sessionStorage.removeItem(key))
+    } catch {
+      // 存储不可用时只重置当前页
+    }
+    const next = new URLSearchParams(searchParams)
+    Array.from(next.keys())
+      .filter((key) => key.startsWith('rv_') || key === 'sheet' || key === 'state')
+      .forEach((key) => next.delete(key))
+    setSearchParams(next, { replace: true })
+  }
   const [open, setOpen] = useState(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1400px)').matches,
   )
 
   if (!isDesktop || groups.length === 0) return null
 
-  const currentGroup = groups.find((group) => values[group.id] !== group.defaultValue)
+  /** 点击选项：有 path 就导航到弹层状态，否则正常 setValue */
+  const handleOptionClick = (groupId: string, option: ReviewStateOption) => {
+    if (option.path) {
+      navigate(option.path)
+      return
+    }
+    setValue(groupId, option.value)
+  }
+
+  const activeGroups = groups.filter((group) => values[group.id] !== group.defaultValue)
+  const currentGroup = activeGroups[0]
   const allOptions = currentGroup
     ? [...currentGroup.options, ...(currentGroup.sections?.flatMap((item) => item.options) ?? [])]
     : []
   const currentOption = currentGroup
     ? allOptions.find((option) => option.value === values[currentGroup.id])
     : undefined
-  const summary = currentGroup && currentOption ? currentOption.label : '默认状态'
+  const summary =
+    activeGroups.length === 0
+      ? '默认状态'
+      : activeGroups.length === 1 && currentOption
+        ? currentOption.label
+        : `已调整 ${activeGroups.length} 项`
 
   return (
-    <div className="fixed left-[356px] top-1/2 z-50 hidden -translate-y-1/2 min-[900px]:block">
+    <div className="fixed left-[356px] top-1/2 z-50 hidden -translate-y-1/2 min-[1250px]:block">
       {open ? (
         <section className="w-60 rounded-lg bg-card p-3 shadow-lg ring-1 ring-border-subtle">
           <div className="flex items-center justify-between">
@@ -75,6 +111,10 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
 
           <div className="mt-3 space-y-3">
             {groups.map((group) => {
+              /** 依赖组命中禁用取值时，整组芯片不可选并展示原因 */
+              const groupDisabled = Object.entries(group.disabledWhen ?? {}).some(
+                ([id, list]) => list.includes(values[id] ?? ''),
+              )
               /** 默认值不渲染成芯片：恢复默认由底部统一处理，减少「跟随真实」这类歧义文案 */
               const options = group.options.filter((option) => option.value !== group.defaultValue)
               const sections = group.sections
@@ -95,7 +135,8 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
                               key={option.value}
                               option={option}
                               active={values[group.id] === option.value}
-                              onClick={() => setValue(group.id, option.value)}
+                              disabled={groupDisabled}
+                              onClick={() => handleOptionClick(group.id, option)}
                             />
                           ))}
                         </ChipRow>
@@ -109,7 +150,8 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
                                 key={option.value}
                                 option={option}
                                 active={values[group.id] === option.value}
-                                onClick={() => setValue(group.id, option.value)}
+                                disabled={groupDisabled}
+                                onClick={() => handleOptionClick(group.id, option)}
                               />
                             ))}
                           </ChipRow>
@@ -123,12 +165,17 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
                           key={option.value}
                           option={option}
                           active={values[group.id] === option.value}
-                          onClick={() => setValue(group.id, option.value)}
+                          disabled={groupDisabled}
+                          onClick={() => handleOptionClick(group.id, option)}
                         />
                       ))}
                     </ChipRow>
                   )}
-                  {group.hint ? (
+                  {groupDisabled && group.disabledHint ? (
+                    <p className="mt-1.5 text-caption text-subtle-foreground">
+                      {group.disabledHint}
+                    </p>
+                  ) : group.hint ? (
                     <p className="mt-1.5 text-caption text-subtle-foreground">{group.hint}</p>
                   ) : null}
                 </div>
@@ -136,10 +183,9 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
             })}
           </div>
 
-          <div className="mt-3 flex items-end justify-between gap-2 border-t border-border-subtle pt-2">
-            <span className="text-caption text-subtle-foreground">仅桌面评审，手机端不生效</span>
-            <TextLink onClick={reset} className="shrink-0">
-              恢复默认
+          <div className="mt-3 flex justify-end border-t border-border-subtle pt-2">
+            <TextLink onClick={resetAll} className="shrink-0">
+              重置全部
             </TextLink>
           </div>
         </section>

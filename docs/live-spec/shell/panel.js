@@ -1,0 +1,548 @@
+/* eslint-disable */
+/*
+ * 需求文档面板：挂在 dist/doc.html 上，不进入原型源码。
+ *
+ * 行为：
+ *   - 右侧停靠：面板宽度取自设备框右侧的真实留白，不覆盖设备框
+ *   - 留白不足：自动改为右侧抽屉，默认收起，点右侧标签打开
+ *   - 同页联动：监听 hashchange，按当前路由切换对应模块文档
+ *   - 文档内 `#/路径` 链接直接改 hash，由原型路由接管
+ */
+;(function () {
+  'use strict'
+
+  var PANEL_MIN = 320
+  var PANEL_MAX = 720
+  var DRAWER_WIDTH = 384
+  var GAP = 12
+  var MIN_LEFT_GAP = 120
+
+  var script = document.currentScript
+  var version = ''
+  try {
+    version = script ? new URL(script.src).searchParams.get('v') || '' : ''
+  } catch (_error) {
+    version = ''
+  }
+
+  var data = null
+  var host = null
+  var shadow = null
+  var panel = null
+  var toggle = null
+  var backdrop = null
+  var scrollEl = null
+  var tocEl = null
+  var docEl = null
+  var titleEl = null
+  var routeEl = null
+  var selectEl = null
+  var prevBtn = null
+  var nextBtn = null
+
+  var currentId = ''
+  var mode = 'docked'
+  var open = true
+  var layingOut = false
+  var reviewEl = null
+  var reviewObserver = null
+  var mermaidReady = false
+  var mermaidQueue = Promise.resolve()
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
+
+  function currentPath() {
+    var raw = window.location.hash.replace(/^#/, '')
+    if (!raw) return '/'
+    var path = raw.split('?')[0]
+    return path || '/'
+  }
+
+  function matchRoute(pattern, path) {
+    var clean = pattern.split('?')[0]
+    if (clean === path) return true
+    if (clean.indexOf(':') === -1) return false
+    var regex = new RegExp('^' + clean.replace(/:[^/]+/g, '[^/]+') + '/?$')
+    return regex.test(path)
+  }
+
+  function moduleForPath(path) {
+    if (!data) return null
+    for (var i = 0; i < data.modules.length; i += 1) {
+      var module = data.modules[i]
+      for (var j = 0; j < module.routes.length; j += 1) {
+        if (matchRoute(module.routes[j], path)) return module
+      }
+    }
+    return null
+  }
+
+  function globalModule() {
+    if (!data) return null
+    for (var i = 0; i < data.modules.length; i += 1) {
+      if (data.modules[i].id === 'global') return data.modules[i]
+    }
+    return null
+  }
+
+  function buildSelect() {
+    var html = ''
+    var group = null
+    for (var i = 0; i < data.modules.length; i += 1) {
+      var module = data.modules[i]
+      if (module.group !== group) {
+        if (group !== null) html += '</optgroup>'
+        html += '<optgroup label="' + escapeHtml(module.group) + '">'
+        group = module.group
+      }
+      html += '<option value="' + escapeHtml(module.id) + '">' + escapeHtml(module.title) + '</option>'
+    }
+    if (group !== null) html += '</optgroup>'
+    selectEl.innerHTML = html
+  }
+
+  function tocHtml(module) {
+    if (!module.toc.length) return ''
+    var links = module.toc
+      .map(function (item) {
+        return (
+          '<button type="button" class="sp-toc-link" data-level="' +
+          item.level +
+          '" data-target="' +
+          escapeHtml(item.id) +
+          '">' +
+          escapeHtml(item.text) +
+          '</button>'
+        )
+      })
+      .join('')
+    return '<p>本页目录</p>' + links
+  }
+
+  function prdHtml(module) {
+    if (!module.prdHref) return ''
+    return (
+      '<section class="sp-prd"><h2>详细 PRD</h2>' +
+      '<a href="' +
+      escapeHtml(module.prdHref) +
+      '" target="_blank" rel="noopener">' +
+      escapeHtml(module.prdTitle || '查看完整需求文档') +
+      '<span>↗</span></a></section>'
+    )
+  }
+
+  function updateFoot(index) {
+    var prev = data.modules[index - 1]
+    var next = data.modules[index + 1]
+    prevBtn.disabled = !prev
+    nextBtn.disabled = !next
+    prevBtn.textContent = prev ? '← ' + prev.title : '← 已是第一篇'
+    nextBtn.textContent = next ? next.title + ' →' : '已是最后一篇 →'
+  }
+
+  function initMermaid() {
+    if (mermaidReady || !window.mermaid) return
+    window.mermaid.initialize({
+      startOnLoad: false,
+      theme: 'neutral',
+      securityLevel: 'loose',
+      fontFamily: '"PingFang SC","Helvetica Neue",system-ui,sans-serif',
+      themeVariables: { fontSize: '12px' },
+      flowchart: {
+        useMaxWidth: true,
+        htmlLabels: true,
+        curve: 'basis',
+        padding: 8,
+        nodeSpacing: 20,
+        rankSpacing: 24,
+        wrappingWidth: 130,
+      },
+    })
+    mermaidReady = true
+  }
+
+  function renderMermaid(scope) {
+    if (!window.mermaid) return
+    var nodes = Array.prototype.slice.call(scope.querySelectorAll('pre.mermaid'))
+    if (!nodes.length) return
+    initMermaid()
+    // Shadow DOM 里 Mermaid 的标签测量找不到 document 节点，先在 light DOM 渲染再移入面板
+    mermaidQueue = mermaidQueue
+      .then(async function () {
+        for (var i = 0; i < nodes.length; i += 1) {
+          var node = nodes[i]
+          if (!node.isConnected) continue
+          var source = node.textContent || ''
+          var temp = document.createElement('pre')
+          temp.className = 'mermaid sp-mermaid-temp'
+          temp.textContent = source
+          temp.style.cssText =
+            'position:fixed;left:-100000px;top:0;width:320px;visibility:hidden'
+          document.body.appendChild(temp)
+          try {
+            await window.mermaid.run({ nodes: [temp] })
+            var svg = temp.querySelector('svg')
+            if (svg && node.isConnected) {
+              node.textContent = ''
+              node.appendChild(svg)
+            } else if (node.isConnected) {
+              node.classList.add('sp-mermaid-fail')
+            }
+          } catch (error) {
+            console.warn('[spec] Mermaid 渲染失败', error)
+            if (node.isConnected) node.classList.add('sp-mermaid-fail')
+          } finally {
+            temp.remove()
+          }
+        }
+      })
+      .catch(function (error) {
+        console.warn('[spec] Mermaid 队列失败', error)
+      })
+  }
+
+  function renderModule(id, options) {
+    if (!data || !data.modules.length) return
+    var module = null
+    for (var i = 0; i < data.modules.length; i += 1) {
+      if (data.modules[i].id === id) {
+        module = data.modules[i]
+        break
+      }
+    }
+    if (!module) module = data.modules[0]
+
+    currentId = module.id
+    titleEl.textContent = module.title
+    routeEl.textContent = '当前页面 ' + currentPath()
+    selectEl.value = module.id
+    tocEl.innerHTML = tocHtml(module)
+    tocEl.hidden = module.toc.length === 0
+    docEl.innerHTML = module.html + prdHtml(module)
+
+    var index = data.modules.indexOf(module)
+    updateFoot(index)
+
+    if (!options || options.scrollTop !== false) scrollEl.scrollTop = 0
+    renderMermaid(docEl)
+  }
+
+  function syncFromLocation() {
+    if (!data) return
+    var path = currentPath()
+    if (routeEl) routeEl.textContent = '当前页面 ' + path
+    var matched = moduleForPath(path)
+    var fallback = globalModule()
+    var target = matched || fallback
+    if (target && target.id !== currentId) renderModule(target.id)
+  }
+
+  /** 设备框左侧可用的最小边界：避开左栏菜单，以及展开中的评审状态面板 */
+  function phoneLeftLimit(menuRight) {
+    var limit = menuRight + MIN_LEFT_GAP
+    var review = reviewEl || document.querySelector('[class*="left-[356px]"]')
+    if (review) {
+      var rect = review.getBoundingClientRect()
+      if (rect.width > 0) limit = Math.max(limit, rect.right + 16)
+    }
+    return limit
+  }
+
+  /** 评审状态面板会随路由重建、展开/收起，尺寸变化后重新计算文档宽度 */
+  function observeReviewPanel() {
+    if (!window.ResizeObserver) return
+    var review = document.querySelector('[class*="left-[356px]"]')
+    if (review === reviewEl) return
+    if (reviewObserver) {
+      reviewObserver.disconnect()
+      reviewObserver = null
+    }
+    reviewEl = review
+    if (!review) return
+    reviewObserver = new ResizeObserver(function () {
+      layout()
+    })
+    reviewObserver.observe(review)
+  }
+
+  /**
+   * 面板停靠且展开时，把设备框整体左移，给文档让出更多宽度。
+   * 只改 doc.html 里的展示外壳，不进入原型源码；左移上限保证设备框不贴住左侧菜单。
+   */
+  function applyPhoneShift() {
+    var frame = document.querySelector('[data-phone-frame]')
+    if (!frame || !frame.parentElement) return
+    var parent = frame.parentElement
+    parent.style.paddingRight = ''
+    if (!open || mode !== 'docked') return
+
+    var appRect = parent.getBoundingClientRect()
+    var frameRect = frame.getBoundingClientRect()
+    var naturalSpace = appRect.right - frameRect.right
+    var computed = window.getComputedStyle(parent)
+    var menuRight = appRect.left + (parseFloat(computed.paddingLeft) || 0)
+    var neededShift = Math.max(0, PANEL_MAX + GAP - naturalSpace)
+    var maxShift = Math.max(0, frameRect.left - phoneLeftLimit(menuRight))
+    var shift = Math.min(neededShift, maxShift)
+    if (shift > 0) parent.style.paddingRight = shift * 2 + 'px'
+  }
+
+  function setOpen(value) {
+    open = value
+    panel.setAttribute('data-open', value ? 'true' : 'false')
+    toggle.hidden = value
+    backdrop.classList.toggle('is-visible', value && mode === 'drawer')
+    if (mode === 'docked') layout()
+    else applyPhoneShift()
+  }
+
+  function layout() {
+    if (!panel || layingOut) return
+    layingOut = true
+    var frame = document.querySelector('[data-phone-frame]')
+    if (!frame || !frame.parentElement) {
+      layingOut = false
+      return
+    }
+    var parent = frame.parentElement
+    var previousMode = mode
+
+    // 先还原设备框的默认居中，量出真实的右侧留白
+    parent.style.paddingRight = ''
+    var appRect = parent.getBoundingClientRect()
+    var frameRect = frame.getBoundingClientRect()
+    var naturalSpace = appRect.right - frameRect.right
+
+    if (naturalSpace - GAP >= PANEL_MIN) {
+      mode = 'docked'
+      if (previousMode !== 'docked') setOpen(true)
+      applyPhoneShift()
+
+      var shiftedRect = frame.getBoundingClientRect()
+      var space = appRect.right - shiftedRect.right
+      var width = Math.min(PANEL_MAX, Math.max(PANEL_MIN, space - GAP))
+      panel.style.width = width + 'px'
+      panel.setAttribute('data-mode', 'docked')
+    } else {
+      mode = 'drawer'
+      if (previousMode === 'docked') setOpen(false)
+      applyPhoneShift()
+
+      var drawerWidth = Math.min(DRAWER_WIDTH, Math.max(300, window.innerWidth - 20))
+      panel.style.width = drawerWidth + 'px'
+      panel.setAttribute('data-mode', 'drawer')
+    }
+
+    if (open) toggle.hidden = true
+    backdrop.classList.toggle('is-visible', open && mode === 'drawer')
+    layingOut = false
+  }
+
+  function whenFrameReady(callback, tries) {
+    var count = tries || 0
+    if (document.querySelector('[data-phone-frame]')) {
+      callback()
+      return
+    }
+    if (count > 360) {
+      callback()
+      return
+    }
+    window.requestAnimationFrame(function () {
+      whenFrameReady(callback, count + 1)
+    })
+  }
+
+  /**
+   * 用 Shadow DOM 隔离文档面板：
+   * 原型样式表（含高特异性的 reset）不会影响面板，面板样式也不会污染原型。
+   */
+  function ensureShadow(cssText) {
+    if (shadow) return shadow
+    host = document.createElement('div')
+    host.id = 'spec-panel-host'
+    host.style.cssText = 'position:static;width:0;height:0;overflow:visible'
+    document.body.appendChild(host)
+    shadow = host.attachShadow({ mode: 'open' })
+    if (cssText) {
+      var style = document.createElement('style')
+      style.textContent = cssText
+      shadow.appendChild(style)
+    }
+    return shadow
+  }
+
+  function buildShell(cssText) {
+    var root = ensureShadow(cssText)
+    panel = document.createElement('aside')
+    panel.id = 'spec-panel'
+    panel.setAttribute('aria-label', '需求文档')
+    panel.setAttribute('data-mode', 'docked')
+    panel.setAttribute('data-open', 'true')
+    panel.innerHTML =
+      '<header class="sp-head">' +
+      '<div class="sp-head-row">' +
+      '<div class="sp-head-text">' +
+      '<p class="sp-eyebrow">需求文档 · 随页面联动</p>' +
+      '<div class="sp-title"></div>' +
+      '<p class="sp-route"></p>' +
+      '</div>' +
+      '<button type="button" class="sp-collapse" data-action="collapse" aria-label="收起需求文档" title="收起">›</button>' +
+      '</div>' +
+      '</header>' +
+      '<div class="sp-switch"><label for="sp-module">模块</label><select id="sp-module"></select></div>' +
+      '<div class="sp-scroll"><nav class="sp-toc" aria-label="本页目录"></nav><article class="sp-doc"></article></div>' +
+      '<footer class="sp-foot">' +
+      '<button type="button" data-action="prev"></button>' +
+      '<button type="button" data-action="next"></button>' +
+      '</footer>'
+
+    toggle = document.createElement('button')
+    toggle.id = 'spec-toggle'
+    toggle.type = 'button'
+    toggle.textContent = '需求文档'
+    toggle.hidden = true
+    toggle.setAttribute('aria-label', '打开需求文档')
+
+    backdrop = document.createElement('div')
+    backdrop.className = 'spec-backdrop'
+
+    root.appendChild(panel)
+    root.appendChild(backdrop)
+    root.appendChild(toggle)
+
+    scrollEl = root.querySelector('.sp-scroll')
+    tocEl = root.querySelector('.sp-toc')
+    docEl = root.querySelector('.sp-doc')
+    titleEl = root.querySelector('.sp-title')
+    routeEl = root.querySelector('.sp-route')
+    selectEl = root.querySelector('#sp-module')
+    prevBtn = root.querySelector('[data-action="prev"]')
+    nextBtn = root.querySelector('[data-action="next"]')
+
+    buildSelect()
+
+    panel.addEventListener('click', function (event) {
+      var tocTarget = event.target.closest('.sp-toc-link')
+      if (tocTarget) {
+        event.preventDefault()
+        var target = shadow.getElementById(tocTarget.getAttribute('data-target'))
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+
+      var action = event.target.closest('[data-action]')
+      if (!action) return
+      var name = action.getAttribute('data-action')
+      if (name === 'collapse') {
+        setOpen(false)
+        return
+      }
+      var index = data.modules.findIndex(function (item) {
+        return item.id === currentId
+      })
+      if (name === 'prev' && index > 0) renderModule(data.modules[index - 1].id)
+      if (name === 'next' && index < data.modules.length - 1) {
+        renderModule(data.modules[index + 1].id)
+      }
+    })
+
+    selectEl.addEventListener('change', function () {
+      renderModule(selectEl.value)
+    })
+
+    toggle.addEventListener('click', function () {
+      setOpen(true)
+    })
+
+    backdrop.addEventListener('click', function () {
+      setOpen(false)
+    })
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && open && mode === 'drawer') setOpen(false)
+    })
+
+    window.addEventListener('hashchange', function () {
+      syncFromLocation()
+      window.setTimeout(observeReviewPanel, 50)
+    })
+    window.addEventListener('resize', layout)
+
+    if (window.ResizeObserver) {
+      var frame = document.querySelector('[data-phone-frame]')
+      if (frame) new ResizeObserver(layout).observe(frame)
+    }
+  }
+
+  function showError(message) {
+    var root = ensureShadow('')
+    var box = document.createElement('aside')
+    box.id = 'spec-panel'
+    box.setAttribute('data-mode', 'docked')
+    box.setAttribute('data-open', 'true')
+    box.setAttribute(
+      'style',
+      'position:fixed;top:0;right:0;bottom:0;z-index:90;width:340px;padding:16px;' +
+        'background:#fffdf9;border-left:1px solid #e7e1d4;color:#1f2420;' +
+        'font-family:system-ui,sans-serif;font-size:12px;line-height:1.7;' +
+        'box-shadow:-18px 0 44px rgba(26,35,31,.07)',
+    )
+    box.innerHTML =
+      '<p style="margin:0 0 10px;color:#8b6d2f;font-size:10px;letter-spacing:.14em">需求文档</p>' +
+      '<p style="margin:0 0 6px;font-size:16px;font-weight:700">加载失败</p>' +
+      '<p style="color:#b42318">' +
+      escapeHtml(message) +
+      '</p><p style="color:#77807a">请通过发布地址访问 doc.html，不要直接用本地文件打开。</p>'
+    root.appendChild(box)
+  }
+
+  function load() {
+    var docUrl = new URL('./spec/docs.json', window.location.href)
+    var cssUrl = new URL('./spec/panel.css', window.location.href)
+    if (version) {
+      docUrl.searchParams.set('v', version)
+      cssUrl.searchParams.set('v', version)
+    }
+
+    Promise.all([
+      fetch(docUrl.toString(), { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('docs.json HTTP ' + response.status)
+        return response.json()
+      }),
+      fetch(cssUrl.toString(), { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('panel.css HTTP ' + response.status)
+        return response.text()
+      }),
+    ])
+      .then(function (results) {
+        data = results[0]
+        var cssText = results[1]
+        if (!data || !data.modules || !data.modules.length) {
+          throw new Error('docs.json 没有模块')
+        }
+        buildShell(cssText)
+        whenFrameReady(function () {
+          layout()
+          syncFromLocation()
+          window.setTimeout(observeReviewPanel, 50)
+        })
+      })
+      .catch(function (error) {
+        console.error('[spec] 需求文档加载失败', error)
+        showError('需求文档数据加载失败：' + (error && error.message ? error.message : error))
+      })
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', load)
+  } else {
+    load()
+  }
+})()

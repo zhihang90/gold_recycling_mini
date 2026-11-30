@@ -26,6 +26,10 @@ export interface CheckoutResult {
   amount: number
   count: number
   createdAt: number
+  /** 企业自提订单：成功页据此展示克重与服务点，并与个人邮寄文案区分 */
+  enterprisePickup?: { grams: number; point: string }
+  /** 刚生成的企业订单号：成功页据此跳转对应订单详情 */
+  orderId?: string
 }
 
 /** 结果快照有效期：超过 30 分钟视为过期，避免直达成功页看到旧订单 */
@@ -45,7 +49,7 @@ export function readCheckoutResult(): CheckoutResult | null {
  * 确认订单表单草稿：去添加 / 编辑收货地址后返回，备注、支付方式与协议勾选不丢。
  * 收货地址本身已由 addressBook 的 selected-address 单独持久化。
  */
-export interface CheckoutDraft {
+interface CheckoutDraft {
   note: string
   payMethod: string
   agree: boolean
@@ -70,7 +74,7 @@ export function clearCheckoutDraft() {
  * 与草稿分开——草稿只覆盖表单，快照还带商品数量与收货地址，
  * 供 ?demo=checkout 这类只存在内存里的页面也能原样回来。
  */
-export interface CheckoutResume {
+interface CheckoutResume {
   items: CheckoutEntry[]
   addressId: string | null
   note: string

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ENTERPRISE_TYPES,
   EnterpriseKyc,
   KycStatus,
   emptyEnterpriseKyc,
@@ -35,7 +34,7 @@ export const ENTERPRISE_KYC_STEPS = [
 export type EnterpriseStepKey = (typeof ENTERPRISE_KYC_STEPS)[number]['key']
 
 /** 校验各步骤是否完成（全在前端做，mock 无需调后端） */
-export function validateBaseInfo(data: EnterpriseKyc): boolean {
+function validateBaseInfo(data: EnterpriseKyc): boolean {
   const b = data.baseInfo
   const l = data.legal
   return Boolean(
@@ -58,19 +57,19 @@ function validateFaceStep(data: EnterpriseKyc): boolean {
   return !!data.legal.faceVerified
 }
 
-export function validateBankAccount(data: EnterpriseKyc): boolean {
+function validateBankAccount(data: EnterpriseKyc): boolean {
   const b = data.bank
   return Boolean(b.bankName?.trim() && b.accountNo?.trim())
 }
-export function validateBankVerify(data: EnterpriseKyc): boolean {
+function validateBankVerify(data: EnterpriseKyc): boolean {
   return data.bank.verifyStatus === 'verified'
 }
-export function validateAgreements(data: EnterpriseKyc): boolean {
+function validateAgreements(data: EnterpriseKyc): boolean {
   const a = data.agreements
   return Boolean(a.customerId && a.aml && a.privacy)
 }
 
-export function validateStep(step: EnterpriseStepKey, data: EnterpriseKyc): boolean {
+function validateStep(step: EnterpriseStepKey, data: EnterpriseKyc): boolean {
   switch (step) {
     case 'base-info':
       return validateBaseInfo(data)
@@ -181,4 +180,3 @@ export function useEnterpriseKyc(options?: { seedMock?: boolean }) {
   }
 }
 
-export { ENTERPRISE_TYPES }

@@ -16,8 +16,8 @@ export const STORAGE_KEYS = {
   CHECKOUT_RESULT: 'gold-recycling.checkout-result',
   /** 登录会员信息 */
   MEMBER: 'gold-recycling.member',
-  /** 估价快照（跨页面恢复报价结果） */
-  QUOTE_SNAPSHOT: 'gold-recycling.quote-snapshot',
+  /** 上次登录的普通账号手机号（用于左栏「当前账号」恢复） */
+  LAST_USER_PHONE: 'gold-recycling.last-user-phone',
   /** 回收预约表单草稿（离开页面后返回可恢复） */
   QUOTE_DRAFT: 'gold-recycling.quote-draft',
   /** 回收预约已选实物照片（base64 大对象，单独存放） */
@@ -32,12 +32,28 @@ export const STORAGE_KEYS = {
   AGREEMENT_CONFIRMATION: 'gold-recycling.agreement-confirmation',
   /** 买金订单（演示 mock） */
   SALES_ORDERS: 'gold_sales_orders',
+  /** 企业购金订单（服务点自提，状态仅待提货/已提货） */
+  ENTERPRISE_ORDERS: 'gold_enterprise_orders',
+  /** 企业提货核销记录（门店扫码核销后写入） */
+  ENTERPRISE_PICKUP_RECORDS: 'gold_enterprise_pickup_records',
   /** 收款账户（银行卡列表） */
   BANK_ACCOUNTS: 'gold-recycling.bank-accounts',
   /** 当前在线客服会话（未结束时恢复） */
   SUPPORT_SESSION: 'gold-recycling.support-session',
   /** 投诉与建议提交记录 */
   SUPPORT_FEEDBACK: 'gold-recycling.support-feedback',
+  /** 当前充值单（等待到账 / 结果 / 详情共用） */
+  RECHARGE_ORDER: 'gold-recycling.wallet-recharge-order',
+  /** 钱包账户余额（充值到账后实时增加） */
+  WALLET_BALANCE: 'gold-recycling.wallet-balance',
+  /** 当前提现单（提交后详情页恢复） */
+  WITHDRAW_ORDER: 'gold-recycling.wallet-withdraw-order',
+  /** 发票抬头列表 */
+  INVOICE_TITLES: 'gold-recycling.invoice-titles',
+  /** 发票记录（申请 / 已开 / 已红冲） */
+  INVOICES: 'gold-recycling.invoices',
+  /** 当前账号持仓金条 */
+  HOLDINGS_LOTS: 'gold-recycling.holdings-lots',
+  /** 当前账号资金流水 */
+  HOLDINGS_LEDGER: 'gold-recycling.holdings-ledger',
 } as const
-
-export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]

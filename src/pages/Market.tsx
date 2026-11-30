@@ -1,60 +1,48 @@
 import {
   AgreementCheck,
-  Badge,
   BottomSheet,
   Button,
   Card,
   Chip,
   ConfirmDialog,
-  FormField,
-  IconButton,
   InlineNotice,
   PriceSubscribeSheet,
   TabPage,
-  TextLink,
   Toast,
 } from '@/components'
 import { cn } from '@/lib/utils'
-import { formatDateTime, round2 } from '@/lib/money'
+import { round2 } from '@/lib/money'
 import { useDialogGuard } from '@/lib/useDialogGuard'
 import { useReviewState } from '@/lib/useReviewState'
 import {
-  ALERT_DIRECTION_LABEL,
-  ALERT_LIMIT,
   BAR_PRICE_TIERS,
   DEFAULT_TRADE_GRAMS,
-  FX_RATES,
-  MARKET_QUOTES,
   NEWS_DISCLAIMER,
   QUOTE_GLOSSARY,
-  RELATED_PRODUCTS,
   RETAIL_GOLD,
   RISK_TEXT,
   TREND_RANGES,
   WATCH_LIMIT,
-  addAlert,
   buildTrendSeries,
   clearWatchlist,
   defaultTargetPrice,
   getLivePrice,
   quoteByCode,
   quoteChange,
-  quoteName,
   readRiskAck,
   readPriceSubscription,
   readWatchlist,
-  removeAlert,
   removeWatch,
   sortedNews,
   writeRiskAck,
   type ChartPoint,
-  type PriceAlert,
   type Quote,
   type TrendRange,
 } from '@/mocks/market'
 import { feePerGram, salePriceOf, subscribeGoldPrice } from '@/mocks/pricing'
 import { productForGrams } from '@/mocks/goldShop'
 import { isMemberVerified, readMember } from '@/mocks/member'
+import { useIdentity } from '@/lib/features'
 import {
   ChevronDown,
   ChevronRight,
@@ -62,7 +50,6 @@ import {
   Info,
   Newspaper,
   ShieldAlert,
-  Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -114,6 +101,7 @@ export function MarketPage() {
 
 function QuoteView({ demo }: { demo: string | null }) {
   const navigate = useNavigate()
+  const [sp] = useSearchParams()
   const [watchlist, setWatchlist] = useState<string[]>(() => readWatchlist())
   const [riskAckedReal, setRiskAcked] = useState<boolean>(() => readRiskAck())
   const [manageOpen, setManageOpen] = useState(false)
@@ -121,6 +109,14 @@ function QuoteView({ demo }: { demo: string | null }) {
   const [subscription, setSubscription] = useState(() => readPriceSubscription())
   const [gate, setGate] = useState<'login' | 'verify' | null>(null)
   const [member] = useState(() => readMember())
+  /** 企业身份走企业买金，行情页不展示零售买金卡 */
+  const identity = useIdentity()
+  const enterprise = identity === 'enterprise'
+
+  /** 从外部入口（如「我的-金价涨跌提醒」）跳过来时，直接打开提醒弹框 */
+  useEffect(() => {
+    if (sp.get('sheet') === 'alert') setSubscribeOpen(true)
+  }, [sp])
 
   const scene: MarketScene | null =
     demo === 'offline' || demo === 'delay' || demo === 'closed' ? demo : null
@@ -134,17 +130,20 @@ function QuoteView({ demo }: { demo: string | null }) {
         ? true
         : Boolean(member)
   const verified =
-    reviewValues.verify === 'none'
+    loggedIn &&
+    (reviewValues.verify === 'none'
       ? false
       : reviewValues.verify === 'personal'
         ? true
-        : isMemberVerified(member)
+        : isMemberVerified(member))
   const subscribed =
-    reviewValues.subscription === 'none'
+    loggedIn &&
+    verified &&
+    (reviewValues.subscription === 'none'
       ? false
       : reviewValues.subscription === 'subscribed'
         ? true
-        : Boolean(subscription)
+        : Boolean(subscription))
   const targetPrice = subscription?.targetPrice ?? defaultTargetPrice(getLivePrice('au9999'))
   const riskAcked =
     reviewValues.risk === 'pending' ? false : reviewValues.risk === 'acked' ? true : riskAckedReal
@@ -228,12 +227,14 @@ function QuoteView({ demo }: { demo: string | null }) {
         {/* 金价走势：国内 / 国际可展开分时走势 */}
         <PriceTrendCard />
 
-        <TradeCard
-          scene={scene}
-          marketOpen={marketOpen}
-          onBuy={(grams) => requireLogin(() => navigate(buyDetailPath(buyProductFor(grams))))}
-          onMore={() => navigate(paths.buy)}
-        />
+        {enterprise ? null : (
+          <TradeCard
+            scene={scene}
+            marketOpen={marketOpen}
+            onBuy={(grams) => requireLogin(() => navigate(buyDetailPath(buyProductFor(grams))))}
+            onMore={() => navigate(paths.buy)}
+          />
+        )}
 
         <NewsSummaryCard
           onOpenDetail={(id) => navigate(`/market/news/${id}`)}
@@ -283,7 +284,7 @@ function QuoteView({ demo }: { demo: string | null }) {
         cancelText="暂不"
         onConfirm={() => {
           setGate(null)
-          navigate(paths.meAuth)
+          navigate(paths.meAuthType)
         }}
         onClose={() => setGate(null)}
       />
@@ -645,56 +646,6 @@ function useMarketTicker(enabled: boolean) {
   }, [enabled])
 }
 
-function RelatedCard({ onTip }: { onTip: (message: string) => void }) {
-  return (
-    <Card padding="md" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-card-title text-foreground">关联品种</p>
-        <span className="text-caption text-subtle-foreground">数据仅供参考</span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        {RELATED_PRODUCTS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => onTip('该品种暂不支持交易')}
-            className="rounded-md bg-surface-2 px-3 py-2 text-left transition active:bg-muted"
-          >
-            <p className="text-caption text-subtle-foreground">{item.name}</p>
-            <p className="mt-0.5 text-body-strong tabular text-foreground">
-              {item.price.toFixed(item.precision)}
-            </p>
-            <p
-              className={cn(
-                'mt-0.5 text-caption tabular',
-                item.changePct >= 0 ? 'text-price' : 'text-success',
-              )}
-            >
-              {item.changePct >= 0 ? '+' : ''}
-              {item.changePct.toFixed(2)}%
-            </p>
-          </button>
-        ))}
-      </div>
-
-      <div className="border-t border-border-subtle pt-3">
-        <p className="text-caption text-subtle-foreground">人民币汇率</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {FX_RATES.map((item) => (
-            <div key={item.key} className="rounded-md bg-surface-2 px-3 py-2">
-              <p className="text-caption text-subtle-foreground">{item.name}</p>
-              <p className="mt-0.5 text-body-strong tabular text-foreground">
-                {item.value.toFixed(4)}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
-  )
-}
-
 /** 行情交易卡固定展示 5 个常用规格，更多规格引导到买金页 */
 const TRADE_TABLE_SPECS = [5, 10, 20, 50, 100]
 
@@ -794,177 +745,6 @@ function TradeCard({
     </Card>
   )
 }
-
-function AlertsCard({
-  alerts,
-  onAdd,
-  onDelete,
-}: {
-  alerts: PriceAlert[]
-  onAdd: () => void
-  onDelete: (id: string) => void
-}) {
-  const pending = alerts.filter((alert) => alert.status === 'pending')
-
-  return (
-    <Card padding="md" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <p className="text-card-title text-foreground">我的提醒</p>
-          {pending.length > 0 ? <Badge tone="primary">{pending.length}</Badge> : null}
-        </div>
-        <TextLink onClick={onAdd} tone="primary">
-          设提醒
-        </TextLink>
-      </div>
-
-      {alerts.length === 0 ? (
-        <div className="rounded-md bg-surface-2 px-3 py-3 text-center">
-          <p className="text-body text-muted-foreground">还没有到价提醒</p>
-          <Button variant="secondary" size="sm" className="mt-2" onClick={onAdd}>
-            设置提醒
-          </Button>
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {alerts.map((alert) => {
-            const unit = quoteByCode(alert.code)?.unit ?? ''
-            return (
-              <li key={alert.id} className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-body text-foreground">{quoteName(alert.code)}</p>
-                  <p className="mt-0.5 text-caption text-subtle-foreground tabular">
-                    {ALERT_DIRECTION_LABEL[alert.direction]} {alert.target.toFixed(2)} {unit} ·{' '}
-                    {formatDateTime(alert.createdAt)}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Badge tone={alert.status === 'pending' ? 'info' : 'success'}>
-                    {alert.status === 'pending' ? '待触发' : '已触发'}
-                  </Badge>
-                  <IconButton icon={Trash2} label="删除提醒" onClick={() => onDelete(alert.id)} />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      <p className="text-caption text-subtle-foreground">
-        提醒仅在打开行情页时本地校验，不发送系统通知。
-      </p>
-    </Card>
-  )
-}
-
-function AlertSheet({
-  open,
-  quote,
-  onClose,
-  onSaved,
-}: {
-  open: boolean
-  quote: Quote
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const price = getLivePrice(quote.code)
-  const priceRef = useRef(price)
-  priceRef.current = price
-
-  const [direction, setDirection] = useState<'above' | 'below'>('above')
-  const [target, setTarget] = useState('')
-  const [serverError, setServerError] = useState('')
-  const [directionLocked, setDirectionLocked] = useState(false)
-
-  useEffect(() => {
-    if (!open) return
-    setDirection('above')
-    setTarget((priceRef.current + 2).toFixed(2))
-    setServerError('')
-    setDirectionLocked(false)
-  }, [open])
-
-  const updateTarget = (value: string) => {
-    setTarget(value)
-    setServerError('')
-    if (directionLocked) return
-    const parsed = Number(value)
-    if (Number.isFinite(parsed) && parsed > 0) {
-      setDirection(parsed >= priceRef.current ? 'above' : 'below')
-    }
-  }
-
-  const targetValid = /^\d+(\.\d{1,2})?$/.test(target.trim()) && Number(target) > 0
-  const error =
-    serverError ||
-    (target.trim() !== '' && !targetValid ? '请输入正确的目标价（最多 2 位小数）' : '')
-
-  const save = () => {
-    if (!targetValid) return
-    const result = addAlert({ code: quote.code, direction, target: Number(target) })
-    if (!result.ok) {
-      setServerError(
-        result.reason === 'limit'
-          ? `该标的最多设置 ${ALERT_LIMIT} 条提醒，请先删除`
-          : '该目标价已存在提醒',
-      )
-      return
-    }
-    onSaved()
-  }
-
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title="设置到价提醒"
-      subtitle={`${quote.name} 当前 ${price.toFixed(quote.precision)} ${quote.unit}`}
-      footer={
-        <Button block onClick={save} disabled={!targetValid}>
-          保存提醒
-        </Button>
-      }
-    >
-      <div className="space-y-4">
-        <div>
-          <p className="text-caption text-subtle-foreground">提醒条件</p>
-          <div className="mt-1.5 flex gap-2">
-            {(['above', 'below'] as const).map((item) => (
-              <Chip
-                key={item}
-                active={direction === item}
-                onClick={() => {
-                  setDirection(item)
-                  setDirectionLocked(true)
-                  setServerError('')
-                }}
-              >
-                {item === 'above' ? '价格高于' : '价格低于'}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        <FormField
-          label="目标价"
-          value={target}
-          onChange={updateTarget}
-          unit={quote.unit}
-          inputMode="decimal"
-          placeholder="请输入目标价"
-          error={error || undefined}
-          hint={`目标价最多 2 位小数，当前价 ${price.toFixed(quote.precision)}`}
-        />
-
-        <InlineNotice tone="info">
-          同一标的最多同时存在 {ALERT_LIMIT} 条待触发提醒，提醒触达仅在本页内提示。
-        </InlineNotice>
-      </div>
-    </BottomSheet>
-  )
-}
-
 function ManageSheet({
   open,
   watchlist,

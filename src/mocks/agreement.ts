@@ -2,7 +2,7 @@ import { STORAGE_KEYS } from './keys'
 import { readSession, removeSession, writeSession } from './storage'
 
 /** 黄金来源：签署页必选项 */
-export interface GoldSourceOption {
+interface GoldSourceOption {
   value: string
   label: string
 }
@@ -14,7 +14,7 @@ export const GOLD_SOURCE_OPTIONS: GoldSourceOption[] = [
 ]
 
 /** 协议阅读确认结果：回到下单页后据此回填勾选态 */
-export interface AgreementConfirmation {
+interface AgreementConfirmation {
   /** 黄金来源 value，对应 GOLD_SOURCE_OPTIONS */
   source: string
   agreedAt: number

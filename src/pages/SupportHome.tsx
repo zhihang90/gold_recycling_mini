@@ -49,7 +49,7 @@ export function SupportHomePage() {
   }
 
   return (
-    <DetailPage title="在线客服" onBack={() => navigate(-1)}>
+    <DetailPage title="在线客服">
       <Card padding="lg" className="space-y-3">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">

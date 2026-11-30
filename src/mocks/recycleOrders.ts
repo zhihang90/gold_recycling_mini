@@ -121,15 +121,6 @@ export const RECYCLE_STAGES: { key: RecycleStage; label: string; description: st
   { key: 'done', label: '已完成', description: '回收款已到账' },
 ]
 
-/** 阶段名称索引：列表卡片直接展示「订单审核 / 邮寄运输…」 */
-export const RECYCLE_STAGE_LABEL: Record<RecycleStage, string> = {
-  review: '订单审核',
-  shipping: '邮寄运输',
-  testing: '专业检测',
-  confirm: '确认终价',
-  done: '已完成',
-}
-
 /** 系统状态 → C 端阶段；已取消 / 已关闭按关闭前走到的阶段停留 */
 export function recycleStageOf(order: Pick<RecycleOrder, 'status' | 'stageAtClose'>): RecycleStage {
   if (order.stageAtClose) return order.stageAtClose
@@ -199,7 +190,7 @@ const RECEIVER = {
 }
 
 /** 上门取件时段，仅待寄出状态展示 */
-export const RECYCLE_PICKUP_WINDOW = '11 月 20 日（后天）19:00 – 20:00'
+const RECYCLE_PICKUP_WINDOW = '11 月 20 日（后天）19:00 – 20:00'
 
 /**
  * 演示订单：每个系统主状态各一条固定数据，评审时内容不随操作漂移。

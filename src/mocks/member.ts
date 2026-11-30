@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from './keys'
+import { images } from '@/assets/images'
 import { isPhoneNumber, isIdCard } from '@/lib/validation'
 import { readSession, removeSession, writeSession } from './storage'
 
@@ -13,17 +14,6 @@ export type KycStatus =
   | 'passed' // 3 已通过
   | 'rejected' // 4 已驳回
   | 'manual' // 5 人工审核中
-
-/** 企业类型下拉选项 */
-export const ENTERPRISE_TYPES = [
-  '有限责任公司',
-  '股份有限公司',
-  '个体工商户',
-  '合伙企业',
-  '外商投资企业',
-  '国有企业',
-  '其他',
-] as const
 
 /** 企业基本信息（含法人信息，OCR 从营业执照自动识别） */
 export interface EnterpriseBaseInfo {
@@ -53,7 +43,6 @@ export interface EnterpriseLegalPerson {
   idBack: string[]
   holdPhoto: string[]
   faceVerified: boolean
-  faceScore?: number
 }
 
 /** 对公银行账户 */
@@ -107,21 +96,45 @@ export interface RealNameAuth {
   idNo: string
   /** 港澳通行证号码，选填 */
   permitNo?: string
+  /** 认证时上传的证件照片，详情页只读展示 */
+  idFront?: string[]
+  idBack?: string[]
+  permitFront?: string[]
+  permitBack?: string[]
   verifiedAt: number
+  /** 人脸核验通过时间 */
+  faceVerifiedAt?: number
+  /** 电子签开通信息；电子签完成是个人实名最终通过的必要条件 */
+  eSignOpenedAt?: number
+  eSignPhone?: string
 }
 
-/** 人脸识别步骤的暂存信息：表单校验通过后写入，识别成功再落库 */
-export interface PendingRealNameAuth {
+/** 人脸与电子签步骤的暂存信息：电子签完成后才写入最终实名状态 */
+interface PendingRealNameAuth {
   name: string
   idNo: string
   phone: string
+  permitNo?: string
+  idFront?: string[]
+  idBack?: string[]
+  permitFront?: string[]
+  permitBack?: string[]
+  faceVerifiedAt?: number
 }
-
-/* ========== 存取层 ========== */
 
 export function savePendingRealNameAuth(auth: PendingRealNameAuth) {
   writeSession(STORAGE_KEYS.PENDING_AUTH, auth)
 }
+
+export function markPendingRealNameFaceVerified(): PendingRealNameAuth | null {
+  const auth = readPendingRealNameAuth()
+  if (!auth) return null
+  const next = { ...auth, faceVerifiedAt: Date.now() }
+  writeSession(STORAGE_KEYS.PENDING_AUTH, next)
+  return next
+}
+
+/** 读取人脸核验暂存信息；缺失时由人脸页使用兜底数据 */
 export function readPendingRealNameAuth(): PendingRealNameAuth | null {
   const auth = readSession<PendingRealNameAuth>(STORAGE_KEYS.PENDING_AUTH)
   return auth && auth.name && auth.idNo ? auth : null
@@ -135,9 +148,20 @@ export const DEMO_REAL_NAME = {
   name: '张三',
   idNo: '440300199001011234',
   photos: {
-    front: ['https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600'],
-    back: ['https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600'],
+    front: [images.idCardFront],
+    back: [images.idCardBack],
   },
+}
+
+/** 演示账号 A：个人用户（个人实名已通过，完整样例） */
+export const DEMO_INDIVIDUAL_PHONE = '13800138000'
+
+/** 演示账号 B：企业用户（企业认证已通过，完整样例） */
+export const DEMO_ENTERPRISE_PHONE = '13900139000'
+
+/** 是否为内置演示账号：登录页禁止用这两个号码，避免覆盖演示样例 */
+export function isDemoAccount(phone: string) {
+  return phone === DEMO_INDIVIDUAL_PHONE || phone === DEMO_ENTERPRISE_PHONE
 }
 
 /** 登录态只保存在当前浏览器会话，刷新保留、关闭标签页后失效 */
@@ -146,42 +170,91 @@ export function readMember(): Member | null {
   return member && isPhoneNumber(member.phone) ? member : null
 }
 export function saveMember(phone: string) {
-  // Demo 用户：登录即 seed 个人实名认证已通过 + 企业认证预填草稿（Me 页面才会出现企业认证入口卡）
-  if (phone === '13800138000') {
-    const existing = readSession<Member>(STORAGE_KEYS.MEMBER) as Member | null
-    const base: Member = {
-      phone,
-      loginAt: Date.now(),
-    }
-    if (!existing?.realNameAuth?.verifiedAt) {
-      base.realNameAuth = {
-        name: DEMO_REAL_NAME.name,
-        idNo: DEMO_REAL_NAME.idNo,
-        verifiedAt: Date.now() - 86400000,
-      }
-    } else {
-      base.realNameAuth = existing.realNameAuth
-    }
-    // 种子企业 KYC 预填草稿（所有步骤已填但未提交）
-    if (!existing?.enterpriseKyc) {
-      base.enterpriseKyc = withEnterpriseMock(null)
-      base.kycStatus = 'draft'
-    } else {
-      base.enterpriseKyc = existing.enterpriseKyc
-      base.kycStatus = existing.kycStatus
-    }
-    base.customerType = existing?.customerType ?? 'individual'
-    writeSession(STORAGE_KEYS.MEMBER, base)
+  // 企业演示账号 B：企业认证已通过，采购主体信息完整
+  if (phone === DEMO_ENTERPRISE_PHONE) {
+    writeSession(STORAGE_KEYS.MEMBER, demoEnterpriseMember())
     return
   }
+  // 个人演示账号 A：个人实名已通过，完整样例
+  if (phone === DEMO_INDIVIDUAL_PHONE) {
+    writeSession(STORAGE_KEYS.MEMBER, demoIndividualMember())
+    return
+  }
+  // 登录用户 C：新账号，默认未实名
   writeSession(STORAGE_KEYS.MEMBER, { phone, loginAt: Date.now() })
 }
 export function clearMember() {
-  // 原型 demo：退出登录时清掉所有 sessionStorage，下一次登录就是干净状态
-  sessionStorage.clear()
+  // 只退出登录态，保留各账号自己的业务数据分区，下次登录同号码可恢复
+  removeSession(STORAGE_KEYS.MEMBER)
+  removeSession(STORAGE_KEYS.PENDING_AUTH)
 }
 
 export type EnterpriseAuthStatus = KycStatus | 'unstarted'
+
+export type AuthIdentity = 'none' | 'individual' | 'enterprise'
+
+export interface AuthSummary {
+  identity: AuthIdentity
+  status: EnterpriseAuthStatus | 'in-progress'
+  label: string
+}
+
+/** 企业认证状态文案：个人/企业互斥，这里只负责企业侧 */
+function enterpriseSummary(member: Member): AuthSummary {
+  const status = member.kycStatus ?? 'draft'
+  const label =
+    status === 'passed'
+      ? '企业已认证'
+      : status === 'rejected'
+        ? '企业认证已驳回'
+        : status === 'pending' || status === 'reviewing' || status === 'manual'
+          ? '企业审核中'
+          : '企业认证中'
+  return { identity: 'enterprise', status, label }
+}
+
+/**
+ * 统一认证身份：一个账号只对应个人或企业其中一种。
+ * 兼容早期同时存在个人实名与企业草稿的数据：个人已实名时优先按个人处理。
+ */
+export function getAuthSummary(member: Member | null): AuthSummary {
+  if (!member) return { identity: 'none', status: 'unstarted', label: '未认证' }
+
+  if (member.customerType === 'enterprise') return enterpriseSummary(member)
+
+  if (member.customerType === 'individual' || member.realNameAuth?.verifiedAt) {
+    return member.realNameAuth?.verifiedAt
+      ? { identity: 'individual', status: 'passed', label: '个人已认证' }
+      : { identity: 'individual', status: 'in-progress', label: '个人认证中' }
+  }
+
+  if (member.enterpriseKyc || member.kycStatus) return enterpriseSummary(member)
+
+  return { identity: 'none', status: 'unstarted', label: '未认证' }
+}
+
+/** 认证类型：确认后立即写入 customerType，之后不可变更 */
+export type AuthType = 'individual' | 'enterprise'
+
+export function chooseAuthType(type: AuthType): Member {
+  const member = readMember()
+  if (!member) throw new Error('请先登录')
+  const summary = getAuthSummary(member)
+  if (summary.identity !== 'none' && summary.identity !== type) {
+    throw new Error('认证类型选定后不可变更')
+  }
+  if (summary.identity === type) {
+    return member
+  }
+  const updated: Member = { ...member, customerType: type }
+  writeSession(STORAGE_KEYS.MEMBER, updated)
+  return updated
+}
+
+/** 已认证个人后，企业认证相关写入一律拒绝 */
+function isPersonalLocked(member: Member) {
+  return member.customerType === 'individual' && Boolean(member.realNameAuth?.verifiedAt)
+}
 
 /** 企业认证状态与个人实名分开判断，兼容早期仅有企业草稿的登录数据。 */
 export function getEnterpriseAuthStatus(member: Member | null): EnterpriseAuthStatus {
@@ -197,12 +270,21 @@ export function isMemberVerified(member: Member | null): boolean {
   )
 }
 
-/** 提交个人实名：不修改企业认证类型与审核状态。 */
-export function submitRealNameAuth(name: string, idNo: string, permitNo?: string): Member {
+/** 提交个人实名：账号类型固定为个人，不再允许变更为企业。 */
+export function submitRealNameAuth(
+  name: string,
+  idNo: string,
+  permitNo?: string,
+  photos?: { idFront?: string[]; idBack?: string[]; permitFront?: string[]; permitBack?: string[] },
+  options?: { phone: string; faceVerifiedAt?: number },
+): Member {
   if (!name.trim() || name.trim().length < 2) throw new Error('请输入真实姓名')
   if (!isIdCard(idNo)) throw new Error('身份证号格式不正确')
   const member = readMember()
   if (!member) throw new Error('请先登录')
+  if (member.customerType === 'enterprise') {
+    throw new Error('当前账号已选择企业认证，不能变更为个人认证')
+  }
   // 人脸核验会二次提交；未传该参数时保留表单阶段填写的通行证号码
   const nextPermitNo =
     permitNo === undefined ? member.realNameAuth?.permitNo : permitNo.trim() || undefined
@@ -210,10 +292,26 @@ export function submitRealNameAuth(name: string, idNo: string, permitNo?: string
     name: name.trim(),
     idNo: idNo.trim(),
     verifiedAt: Date.now(),
+    faceVerifiedAt: options?.faceVerifiedAt ?? Date.now(),
+  }
+  if (options) {
+    realNameAuth.eSignOpenedAt = Date.now()
+    realNameAuth.eSignPhone = options.phone
   }
   if (nextPermitNo) realNameAuth.permitNo = nextPermitNo
+  // 人脸核验会二次提交；未传照片时保留表单阶段已上传的证件照
+  const prev = member.realNameAuth
+  const idFront = photos?.idFront?.length ? photos.idFront : prev?.idFront
+  const idBack = photos?.idBack?.length ? photos.idBack : prev?.idBack
+  const permitFront = photos?.permitFront?.length ? photos.permitFront : prev?.permitFront
+  const permitBack = photos?.permitBack?.length ? photos.permitBack : prev?.permitBack
+  if (idFront) realNameAuth.idFront = idFront
+  if (idBack) realNameAuth.idBack = idBack
+  if (permitFront) realNameAuth.permitFront = permitFront
+  if (permitBack) realNameAuth.permitBack = permitBack
   const updated: Member = {
     ...member,
+    customerType: 'individual',
     realNameAuth,
   }
   writeSession(STORAGE_KEYS.MEMBER, updated)
@@ -235,6 +333,9 @@ export function submitEnterpriseKyc(kyc: EnterpriseKyc): Member {
 
   const member = readMember()
   if (!member) throw new Error('请先登录')
+  if (isPersonalLocked(member)) {
+    throw new Error('当前账号已认证为个人用户，不能变更为企业认证')
+  }
 
   // 打款验证完成即视为整条企业认证流程通过
   const updated: Member = {
@@ -251,28 +352,14 @@ export function submitEnterpriseKyc(kyc: EnterpriseKyc): Member {
 
 /** 读取当前登录用户的企业 KYC 草稿（含已提交的最终版） */
 export function readEnterpriseKyc(): EnterpriseKyc | null {
-  const member = readMember()
-  if (member?.enterpriseKyc) return member.enterpriseKyc
-  // Demo 用户首次进企业认证：自动 seed 预填，省去演示重新登录
-  if (member?.phone === '13800138000') {
-    // 写回 session，后续直接命中缓存；企业认证不依赖个人实名状态
-    const enterpriseKyc = withEnterpriseMock(null)
-    const seeded: Member = {
-      ...member,
-      enterpriseKyc,
-      kycStatus: member.customerType === 'enterprise' ? (member.kycStatus ?? 'draft') : 'draft',
-      customerType: member.customerType ?? 'individual',
-    }
-    writeSession(STORAGE_KEYS.MEMBER, seeded)
-    return enterpriseKyc
-  }
-  return null
+  return readMember()?.enterpriseKyc ?? null
 }
 
-/** 更新企业 KYC 草稿（暂存功能） */
+/** 更新企业 KYC 草稿（暂存功能）；已认证个人的账号不写入，避免变更身份 */
 export function saveEnterpriseKycDraft(kyc: EnterpriseKyc): Member {
   const member = readMember()
   if (!member) throw new Error('请先登录')
+  if (isPersonalLocked(member)) return member
   const updated: Member = {
     ...member,
     customerType: 'enterprise',
@@ -281,45 +368,6 @@ export function saveEnterpriseKycDraft(kyc: EnterpriseKyc): Member {
   }
   writeSession(STORAGE_KEYS.MEMBER, updated)
   return updated
-}
-
-/** 对公账户打款：更新 bank.verifyStatus + verifyAmount */
-export function markBankTransferSent(amount: number): Member {
-  const member = readMember()
-  if (!member?.enterpriseKyc) throw new Error('未找到企业 KYC 信息')
-  const updated: Member = {
-    ...member,
-    enterpriseKyc: {
-      ...member.enterpriseKyc,
-      bank: { ...member.enterpriseKyc.bank, verifyStatus: 'waiting', verifyAmount: amount },
-    },
-  }
-  writeSession(STORAGE_KEYS.MEMBER, updated)
-  return updated
-}
-
-/** 对公账户打款确认金额：更新为 verified */
-export function markBankTransferVerified(): Member {
-  const member = readMember()
-  if (!member?.enterpriseKyc) throw new Error('未找到企业 KYC 信息')
-  const updated: Member = {
-    ...member,
-    enterpriseKyc: {
-      ...member.enterpriseKyc,
-      bank: { ...member.enterpriseKyc.bank, verifyStatus: 'verified' },
-    },
-  }
-  writeSession(STORAGE_KEYS.MEMBER, updated)
-  return updated
-}
-
-/** 注销个人实名（用于演示/回滚），不影响企业认证草稿与审核状态。 */
-export function revokeRealNameAuth() {
-  const member = readMember()
-  if (!member) return
-  const updated = { ...member }
-  delete updated.realNameAuth
-  writeSession(STORAGE_KEYS.MEMBER, updated)
 }
 
 /** 昵称展示：未设置时按手机尾号生成默认昵称 */
@@ -343,16 +391,6 @@ export function saveNickname(nickname: string): Member {
 /** 个人中心展示用：保留前三后四，中间脱敏 */
 export function maskPhone(phone: string) {
   return `${phone.slice(0, 3)}****${phone.slice(-4)}`
-}
-/** 身份证号展示用：前 4 位 + 后 4 位，中间脱敏 */
-export function maskIdCard(idNo: string) {
-  if (idNo.length < 10) return idNo
-  return `${idNo.slice(0, 4)}********${idNo.slice(-4)}`
-}
-/** 姓名展示用：保留首字，其余用 * 替代（张三 → 陈**） */
-export function maskName(name: string) {
-  if (name.length <= 1) return name
-  return `${name.slice(0, 1)}${'*'.repeat(name.length - 1)}`
 }
 
 /* ========== 企业 KYC 默认草稿 ========== */
@@ -408,8 +446,8 @@ export const MOCK_ENTERPRISE_KYC: EnterpriseKyc = {
     name: '张三',
     idNo: '440300199001011234',
     phone: '13800138000',
-    idFront: ['https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600'],
-    idBack: ['https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600'],
+    idFront: [images.idCardFront],
+    idBack: [images.idCardBack],
     holdPhoto: ['https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600'],
     faceVerified: false, // 人脸未核验 → 停在 legal 步
   },
@@ -452,11 +490,58 @@ export function withEnterpriseMock(current: EnterpriseKyc | null): EnterpriseKyc
   }
 }
 
+// ============ 演示身份数据 ============
+
+/**
+ * 企业用户演示数据：企业认证已通过，法人实名、对公账户、三份协议均已就绪。
+ * 企业买金页与企业专属流程都从这里取主体信息，不依赖个人实名状态。
+ */
+function demoEnterpriseMember(): Member {
+  const now = Date.now()
+  return {
+    phone: DEMO_ENTERPRISE_PHONE,
+    loginAt: now,
+    nickname: '安盛华采购部',
+    customerType: 'enterprise',
+    enterpriseKyc: {
+      ...MOCK_ENTERPRISE_KYC,
+      legal: { ...MOCK_ENTERPRISE_KYC.legal, faceVerified: true },
+      bank: { ...MOCK_ENTERPRISE_KYC.bank, verifyStatus: 'verified' },
+      agreements: { customerId: true, aml: true, privacy: true },
+    },
+    /** 演示账号 B：企业认证已完成，用于展示企业版成品 */
+    kycStatus: 'passed',
+    kycSubmitAt: now,
+    kycRemark: '企业认证已通过',
+  }
+}
+
+/** 演示账号 A：个人实名已完成，用于展示个人版成品 */
+function demoIndividualMember(): Member {
+  const now = Date.now()
+  return {
+    phone: DEMO_INDIVIDUAL_PHONE,
+    loginAt: now,
+    nickname: DEMO_REAL_NAME.name,
+    customerType: 'individual',
+    realNameAuth: {
+      name: DEMO_REAL_NAME.name,
+      idNo: DEMO_REAL_NAME.idNo,
+      idFront: DEMO_REAL_NAME.photos.front,
+      idBack: DEMO_REAL_NAME.photos.back,
+      verifiedAt: now,
+      faceVerifiedAt: now,
+      eSignOpenedAt: now,
+      eSignPhone: DEMO_INDIVIDUAL_PHONE,
+    },
+  }
+}
+
 // ============ 会员等级 ============
 
-export type MemberLevelId = 'L1' | 'L2' | 'L3' | 'L4'
+type MemberLevelId = 'L1' | 'L2' | 'L3' | 'L4'
 
-export interface MemberLevel {
+interface MemberLevel {
   id: MemberLevelId
   name: string
   /** 单日累计买入限额（元） */

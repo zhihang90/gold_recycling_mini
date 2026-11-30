@@ -13,27 +13,16 @@ import { useNavigate } from 'react-router-dom'
 import { Building2, ShieldCheck, ShieldX } from 'lucide-react'
 import {
   clearMember,
-  getEnterpriseAuthStatus,
-  maskIdCard,
-  maskName,
+  getAuthSummary,
   maskPhone,
   readMember,
   readMemberLevel,
   readNickname,
   saveNickname,
-  type EnterpriseAuthStatus,
+  type AuthSummary,
 } from '@/mocks/member'
 import { paths } from '@/routes/paths'
-
-const ENTERPRISE_STATUS_LABEL: Record<EnterpriseAuthStatus, string> = {
-  unstarted: '去认证',
-  draft: '待完善',
-  pending: '审核中',
-  reviewing: '审核中',
-  manual: '人工审核',
-  rejected: '已驳回',
-  passed: '已认证',
-}
+import { useReviewState } from '@/lib/useReviewState'
 
 /** 个人信息页：头像昵称、账号安全（手机/实名/注销）、退出登录。 */
 export function ProfileInfoPage() {
@@ -45,14 +34,47 @@ export function ProfileInfoPage() {
   const [nicknameError, setNicknameError] = useState<string | undefined>()
   const [logoutOpen, setLogoutOpen] = useState(false)
 
-  const personalVerified = Boolean(member?.realNameAuth?.verifiedAt)
-  const enterpriseStatus = getEnterpriseAuthStatus(member)
-  const enterpriseStatusClass =
-    enterpriseStatus === 'passed'
+  const review = useReviewState('me.profile')
+  const reviewAuth = review.values.auth ?? 'auto'
+  /** 评审可覆盖五种认证分支，不写回真实账号数据 */
+  const auth: AuthSummary =
+    reviewAuth === 'none'
+      ? { identity: 'none', status: 'unstarted', label: '未认证' }
+      : reviewAuth === 'individual-draft'
+        ? { identity: 'individual', status: 'draft', label: '个人认证未提交' }
+        : reviewAuth === 'individual-rejected'
+          ? { identity: 'individual', status: 'rejected', label: '个人认证已驳回' }
+          : reviewAuth === 'individual-passed'
+            ? { identity: 'individual', status: 'passed', label: '个人已认证' }
+            : reviewAuth === 'enterprise-draft'
+              ? { identity: 'enterprise', status: 'draft', label: '企业认证未提交' }
+              : reviewAuth === 'enterprise-rejected'
+                ? { identity: 'enterprise', status: 'rejected', label: '企业认证已驳回' }
+                : reviewAuth === 'enterprise-passed'
+                  ? { identity: 'enterprise', status: 'passed', label: '企业已认证' }
+                  : getAuthSummary(member)
+  const authTone =
+    auth.status === 'passed'
       ? 'text-success'
-      : enterpriseStatus === 'rejected' || enterpriseStatus === 'unstarted'
+      : auth.identity === 'none' || auth.status === 'rejected'
         ? 'text-destructive'
         : 'text-primary'
+  const AuthIcon =
+    auth.identity === 'enterprise' ? Building2 : auth.identity === 'individual' ? ShieldCheck : ShieldX
+  /** 未提交任何资料（仅选过认证类型）时统一展示「未实名」 */
+  const authLabel = auth.status === 'draft' || auth.status === 'in-progress' ? '未实名' : auth.label
+
+  const openAuth = () => {
+    if (auth.identity === 'none') {
+      navigate(paths.meAuthType)
+      return
+    }
+    if (auth.identity === 'individual') {
+      navigate(auth.status === 'passed' ? paths.meAuthDetail : paths.meAuth)
+      return
+    }
+    navigate(auth.status === 'passed' ? paths.meEnterpriseAuthDetail : paths.meEnterpriseAuth)
+  }
 
   const handleLogout = () => {
     clearMember()
@@ -109,35 +131,12 @@ export function ProfileInfoPage() {
         <p className="mb-1 px-1 text-caption text-subtle-foreground">账号安全</p>
         <Card className="overflow-hidden">
           <ListItem title="手机号" right={member ? maskPhone(member.phone) : ''} divider />
-          {personalVerified && member?.realNameAuth ? (
-            <>
-              <ListItem title="真实姓名" right={maskName(member.realNameAuth.name)} divider />
-              <ListItem title="身份证号" right={maskIdCard(member.realNameAuth.idNo)} divider />
-            </>
-          ) : null}
           <ListItem
-            title="个人实名认证"
-            icon={personalVerified ? ShieldCheck : ShieldX}
-            right={
-              <span className={personalVerified ? 'text-success' : 'text-destructive'}>
-                {personalVerified ? '已认证' : '未认证'}
-              </span>
-            }
+            title="实名认证"
+            icon={AuthIcon}
+            right={<span className={authTone}>{authLabel}</span>}
             showArrow
-            divider
-            onClick={() => navigate(paths.meAuth)}
-          />
-          <ListItem
-            title="企业实名认证"
-            description={enterpriseStatus === 'unstarted' ? '可直接认证为企业用户' : undefined}
-            icon={Building2}
-            right={
-              <span className={enterpriseStatusClass}>
-                {ENTERPRISE_STATUS_LABEL[enterpriseStatus]}
-              </span>
-            }
-            showArrow
-            onClick={() => navigate(paths.meEnterpriseAuth)}
+            onClick={openAuth}
           />
         </Card>
       </section>

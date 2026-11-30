@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from "./keys"
 import { readSession, removeSession, writeSession } from './storage'
+import { round2 } from '@/lib/money'
 
 /** 参考金价：来源与更新时间缺一不可，页面不得只展示数字 */
 export const GOLD_RATE = {
@@ -9,12 +10,12 @@ export const GOLD_RATE = {
   status: 'live' as const,
 }
 
-export interface RatePoint {
+interface RatePoint {
   /** 采样点标签：开盘 / 周一 / 10-20 / 1 月，用于横轴两端 */
   label: string
   price: number
 }
-export interface RateSeries {
+interface RateSeries {
   key: string
   label: string
   /** 区间说明，图下小字用 */
@@ -90,7 +91,7 @@ export const RATE_SERIES: RateSeries[] = [
   },
 ]
 
-export interface QuoteCategoryOption {
+interface QuoteCategoryOption {
   value: string
   label: string
   description: string
@@ -125,12 +126,12 @@ export const QUOTE_CATEGORIES: QuoteCategoryOption[] = [
   },
 ]
 
-export interface PurityOption {
+interface PurityOption {
   value: string
   label: string
   factor: number
 }
-export const PURITY_OPTIONS: PurityOption[] = [
+const PURITY_OPTIONS: PurityOption[] = [
   { value: '999.9', label: '足金 999.9（万足金）', factor: 0.9999 },
   { value: '999', label: '足金 999（千足金）', factor: 0.999 },
   { value: '990', label: '足金 990', factor: 0.99 },
@@ -139,13 +140,12 @@ export const PURITY_OPTIONS: PurityOption[] = [
 ]
 
 /** 与运保费规则共用一份口径：省内 18 元、省外 23 元、保价费 0.1% */
-export const SHIPPING_FEE = 18
-export const SHIPPING_FEE_OUTSIDE = 23
-export const INSURANCE_RATE = 0.001
+const SHIPPING_FEE = 18
+const INSURANCE_RATE = 0.001
 /** 满 20 克免运费 + 保险费（阅宝口径） */
 export const OVER_FREE_GRAM = 20
 
-export interface QuoteInput {
+interface QuoteInput {
   category: string
   weight: string
   purity: string
@@ -155,7 +155,6 @@ export interface QuoteInput {
 export interface QuoteBreakdown {
   /** 参考金价 */
   price: number
-  purityLabel: string
   purityFactor: number
   weight: number
   quantity: number
@@ -175,16 +174,6 @@ export interface QuoteBreakdown {
   insuranceFee: number
   /** 最终预估回收价 = estimatedValue - serviceFee - shippingFee - insuranceFee */
   payable: number
-}
-
-export interface QuoteSnapshot {
-  input: QuoteInput
-  breakdown: QuoteBreakdown
-  createdAt: number
-}
-
-function round2(value: number) {
-  return Math.round(value * 100) / 100
 }
 
 /** 估价计算：不合法输入返回 null，由页面就地提示，不弹窗 */
@@ -211,7 +200,6 @@ export function calculateQuote(input: QuoteInput): QuoteBreakdown | null {
   const payable = round2(estimatedValue - serviceFee - shippingFee - insuranceFee)
   return {
     price: GOLD_RATE.price,
-    purityLabel: purity.label,
     purityFactor: purity.factor,
     weight,
     quantity,
@@ -227,32 +215,11 @@ export function calculateQuote(input: QuoteInput): QuoteBreakdown | null {
   }
 }
 
-export function saveQuoteSnapshot(input: QuoteInput, breakdown: QuoteBreakdown) {
-  writeSession(STORAGE_KEYS.QUOTE_SNAPSHOT, {
-    input,
-    breakdown,
-    createdAt: Date.now(),
-  } satisfies QuoteSnapshot)
-}
-export function readQuoteSnapshot(): QuoteSnapshot | null {
-  const snapshot = readSession<QuoteSnapshot>(STORAGE_KEYS.QUOTE_SNAPSHOT)
-  if (!snapshot || !snapshot.breakdown) return null
-  return snapshot
-}
-export function clearQuoteSnapshot() {
-  removeSession(STORAGE_KEYS.QUOTE_SNAPSHOT)
-}
-export function formatClock(date = new Date()) {
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `今天 ${hours}:${minutes}`
-}
-
 /**
  * 回收预约表单草稿：用户去阅读协议 / 选地址 / 绑收款账户后返回，页面需原样恢复。
  * 只存可序列化的 id 与基础字段，地址与账户在页面挂载时按 id 回查。
  */
-export interface QuoteDraft {
+interface QuoteDraft {
   category: string
   purity: string
   weight: string
@@ -291,17 +258,4 @@ export function readQuoteDraftPhotos(): string[] {
 export function clearQuoteDraft() {
   removeSession(STORAGE_KEYS.QUOTE_DRAFT)
   removeSession(STORAGE_KEYS.QUOTE_DRAFT_PHOTOS)
-}
-
-/** 演示直达：?demo=quote 用固定输入即时计算，不写入本地存储 */
-export const DEMO_QUOTE_INPUT: QuoteInput = {
-  category: 'bar',
-  weight: '10.00',
-  purity: '999.9',
-  quantity: 1,
-}
-export function demoQuoteSnapshot(): QuoteSnapshot | null {
-  const breakdown = calculateQuote(DEMO_QUOTE_INPUT)
-  if (!breakdown) return null
-  return { input: DEMO_QUOTE_INPUT, breakdown, createdAt: 0 }
 }

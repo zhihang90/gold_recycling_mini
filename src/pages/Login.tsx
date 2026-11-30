@@ -12,7 +12,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Scale } from 'lucide-react'
 
 import { isPhoneNumber, isSmsCode } from '@/lib/validation'
-import { saveMember } from '@/mocks/member'
+import { isDemoAccount, saveMember } from '@/mocks/member'
+import { seedAccountIfEmpty } from '@/mocks/accountSeed'
+import { writeSession } from '@/mocks/storage'
+import { STORAGE_KEYS } from '@/mocks/keys'
 import { paths } from '@/routes/paths'
 
 /**
@@ -23,7 +26,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from
-  const [phone, setPhone] = useState('13800138000')
+  const [phone, setPhone] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [code, setCode] = useState('123456')
   const [codeError, setCodeError] = useState('')
@@ -65,14 +68,27 @@ export function LoginPage() {
       setCodeError('请输入 6 位验证码')
       valid = false
     }
+    // 内置演示账号只能从左侧切换进入，登录页请使用其他手机号
+    if (isPhoneNumber(phone) && isDemoAccount(phone)) {
+      setPhoneError('该手机号为系统演示账号，请使用其他手机号登录')
+      valid = false
+    }
     if (!valid) return
 
     // 登录中：按钮转圈并禁用，避免重复提交
     setSubmitting(true)
     saveMember(phone)
+    // 记住本次登录的普通账号，便于左栏「当前账号」一键切回
+    writeSession(STORAGE_KEYS.LAST_USER_PHONE, phone)
+    // 新账号首次登录播种空白数据；老账号沿用其数据分区
+    seedAccountIfEmpty('new')
     // 回到进入登录前的页面；没有来源（如直接打开登录页）则进买金
     const target = from && from.startsWith('/') && !from.startsWith('/login') ? from : paths.buy
-    window.setTimeout(() => navigate(target, { replace: true }), 600)
+    // 账号切换需要按新账号分区重载，否则钱包等模块仍持有旧账号的内存态
+    window.setTimeout(() => {
+      window.location.hash = `#${target}`
+      window.location.reload()
+    }, 600)
   }
 
   return (

@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 
 export type PriceSize = 'display' | 'title' | 'section' | 'card-title' | 'body'
-export type PriceTone = 'ink' | 'price' | 'gold' | 'muted'
+type PriceTone = 'ink' | 'price' | 'gold' | 'muted'
 
 const SIZE: Record<PriceSize, { int: string; symbol: string }> = {
   display: { int: 'text-display', symbol: 'text-section' },

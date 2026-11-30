@@ -19,6 +19,8 @@ export function BankAccountPickerSheet({
   selectedId,
   onConfirm,
   onBind,
+  title = '选择收款方式',
+  emptyHint = '还没有绑定银行卡，绑定后回收款将打入该账户',
 }: {
   open: boolean
   onClose: () => void
@@ -26,6 +28,10 @@ export function BankAccountPickerSheet({
   selectedId: string | null
   onConfirm: (account: BankAccount) => void
   onBind: () => void
+  /** 弹层标题；提现场景传「选择到账卡」 */
+  title?: string
+  /** 无卡时的说明文案 */
+  emptyHint?: string
 }) {
   const [draftId, setDraftId] = useState<string | null>(selectedId)
   const [toast, setToast] = useState<string | null>(null)
@@ -42,7 +48,7 @@ export function BankAccountPickerSheet({
       <BottomSheet
         open={open}
         onClose={onClose}
-        title="选择收款方式"
+        title={title}
         footer={
           <Button
             size="lg"
@@ -104,9 +110,7 @@ export function BankAccountPickerSheet({
           })}
 
           {accounts.length === 0 ? (
-            <p className="px-1 text-caption text-subtle-foreground">
-              还没有绑定银行卡，绑定后回收款将打入该账户
-            </p>
+            <p className="px-1 text-caption text-subtle-foreground">{emptyHint}</p>
           ) : null}
 
           <button

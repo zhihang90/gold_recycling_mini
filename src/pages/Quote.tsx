@@ -52,7 +52,6 @@ import {
   clearQuoteDraft,
   readQuoteDraft,
   readQuoteDraftPhotos,
-  saveQuoteSnapshot,
   writeQuoteDraft,
   writeQuoteDraftPhotos,
 } from '@/mocks/quote'
@@ -552,7 +551,6 @@ export function QuotePage() {
       setToast('请先阅读并勾选两份协议')
       return
     }
-    saveQuoteSnapshot({ category, weight, purity, quantity: 1 }, quote)
     // 预约已提交：清空草稿，下次从首页进入是干净的空白表单
     clearQuoteDraft()
     setSubmitting(true)

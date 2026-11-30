@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FieldFrame } from './FieldFrame'
 
-export interface ChoiceOption {
+interface ChoiceOption {
   value: string
   label: string
   description?: string

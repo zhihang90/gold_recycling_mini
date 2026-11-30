@@ -19,12 +19,12 @@ export const paths = {
   market: routePath('market'),
   marketNewsList: routePath('market.news'),
   marketNewsDetail: routePath('market.newsDetail'),
-  marketAlertSettings: routePath('market.alertSettings'),
   buy: routePath('buy'),
   buyDetail: routePath('buy.detail'),
   cart: routePath('cart'),
   checkout: routePath('checkout'),
   checkoutSuccess: routePath('checkout.success'),
+  enterpriseOrders: routePath('orders.enterprise'),
   orders: routePath('orders'),
   orderDetail: routePath('orders.detail'),
   messages: routePath('messages'),
@@ -52,12 +52,18 @@ export const paths = {
   meProfile: routePath('me.profile'),
   meAbout: routePath('me.about'),
   meMemberLevel: routePath('me.memberLevel'),
-  meHoldings: routePath('me.holdings'),
+  meWallet: routePath('me.wallet'),
+  meGold: routePath('me.gold'),
   meRecharge: routePath('me.recharge'),
+  meRechargeDetail: routePath('me.recharge.detail'),
   meWithdraw: routePath('me.withdraw'),
+  meWithdrawDetail: routePath('me.withdraw.detail'),
   meAuth: routePath('me.auth'),
+  meAuthType: routePath('me.auth.type'),
   meAuthFace: routePath('me.authFace'),
+  meAuthDetail: routePath('me.auth.detail'),
   meEnterpriseAuth: routePath('me.enterprise'),
+  meEnterpriseAuthDetail: routePath('me.enterprise.detail'),
   meEnterpriseStepBaseInfo: routePath('me.enterprise.base-info'),
   meEnterpriseFace: routePath('me.enterprise.face'),
   meEnterpriseStepBank: routePath('me.enterprise.bank'),
@@ -91,11 +97,6 @@ export const paths = {
   },
 }
 
-/** 行情资讯列表：底部卡片“更多”入口。 */
-export function marketNewsListPath() {
-  return paths.marketNewsList
-}
-
 /** 行情资讯详情：列表页条目唯一入口。 */
 export function marketNewsDetailPath(newsId: string) {
   return routePath('market.newsDetail').replace(':newsId', newsId)
@@ -117,14 +118,14 @@ export function orderDetailPath(orderId: string) {
   return routePath('orders.detail').replace(':orderId', orderId)
 }
 
+/** 企业订单详情：企业订单列表唯一入口。 */
+export function enterpriseOrderDetailPath(orderId: string) {
+  return routePath('orders.enterprise.detail').replace(':orderId', orderId)
+}
+
 /** 回收订单详情：复用已注册状态页的路径前缀，仅替换状态段。 */
 export function recycleOrderDetailPath(status: string) {
   return routePath('orders.recycle.review').replace(/[^/]+$/, status)
-}
-
-/** 个人中心订单入口：带业务类型与状态直达订单列表。 */
-export function ordersFilterPath(type: 'sales' | 'recycle', status: string) {
-  return `${paths.orders}?type=${type}&status=${status}`
 }
 
 /** 消息详情：消息中心卡片点击进入。 */

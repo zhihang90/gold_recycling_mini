@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-export interface TabItem {
+interface TabItem {
   value: string
   label: string
   count?: number
@@ -22,6 +22,8 @@ export function SegmentedTabs({
   sticky = false,
   variant = 'pill',
   fill = false,
+  tone = 'gold',
+  indicator = 'full',
 }: {
   items: TabItem[]
   value: string
@@ -33,6 +35,10 @@ export function SegmentedTabs({
   variant?: 'pill' | 'underline'
   /** 等宽铺满：一级页面内的主 Tab 用，两个 Tab 各占一半 */
   fill?: boolean
+  /** underline 变体的主色：金色用于信息型标签，主色用于业务主 Tab */
+  tone?: 'gold' | 'primary'
+  /** underline 指示条长度：full 跟随文字，short 为固定短横线 */
+  indicator?: 'full' | 'short'
 }) {
   const track = (
     <div
@@ -42,7 +48,7 @@ export function SegmentedTabs({
         fill && 'w-full',
         variant === 'pill' ? 'gap-2' : 'border-b border-border-subtle',
         wrap ? 'flex-wrap' : 'hide-scrollbar overflow-x-auto',
-        !wrap && variant === 'pill' && 'edge-fade pb-1',
+        !wrap && variant === 'pill' && 'px-0.5 py-1',
       )}
     >
       {items.map((item) => {
@@ -64,7 +70,15 @@ export function SegmentedTabs({
                   : 'rounded-full px-4 text-body-strong',
               active
                 ? variant === 'underline'
-                  ? 'text-body-strong text-gold-800 after:absolute after:inset-x-4 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold-700'
+                  ? cn(
+                      'text-body-strong',
+                      tone === 'primary' ? 'text-primary' : 'text-gold-800',
+                      'after:absolute after:bottom-0 after:h-0.5 after:rounded-full',
+                      tone === 'primary' ? 'after:bg-primary' : 'after:bg-gold-700',
+                      indicator === 'short'
+                        ? 'after:left-1/2 after:w-6 after:-translate-x-1/2'
+                        : 'after:inset-x-4',
+                    )
                   : 'bg-primary-soft text-primary-active ring-1 ring-primary-border'
                 : variant === 'underline'
                   ? 'text-muted-foreground'

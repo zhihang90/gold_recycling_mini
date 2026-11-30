@@ -4,7 +4,7 @@ import { Card } from './Card'
 import { MediaVisual } from './MediaVisual'
 import { PhotoUploader } from './PhotoUploader'
 
-export interface UploadSlot {
+interface UploadSlot {
   key: string
   label: string
   value: string[]
@@ -40,7 +40,7 @@ type UploadGroupSlotsProps = UploadGroupBaseProps & {
   onChange?: undefined
 }
 
-export type UploadGroupProps = UploadGroupSingleProps | UploadGroupSlotsProps
+type UploadGroupProps = UploadGroupSingleProps | UploadGroupSlotsProps
 
 function countHint(count: number, min: number) {
   if (min <= 0) return undefined

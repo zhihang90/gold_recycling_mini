@@ -54,6 +54,8 @@ type FieldProps = {
   inline?: boolean
   /** 无边框行式输入：标签作为占位与无障碍名，用底部分隔线分组，用于地址卡这类紧凑表单 */
   bare?: boolean
+  /** 行内标签宽度与颜色微调，如左列对齐的 80px 灰标签 */
+  labelClassName?: string
   /** 输入框右侧的附加操作，如「获取验证码」 */
   trailing?: ReactNode
   /** 隐藏字段上方的可见标签，占位符已说明字段内容（aria-label 仍保留） */
@@ -78,6 +80,7 @@ export function FormField({
   rows = 3,
   inline = false,
   bare = false,
+  labelClassName,
   trailing,
   hideLabel = false,
   className,
@@ -139,7 +142,10 @@ export function FormField({
       >
         <div className={cn('flex items-center gap-3', inline && 'min-h-12')}>
           {inline ? (
-            <label htmlFor={id} className="w-16 shrink-0 text-body text-foreground">
+            <label
+              htmlFor={id}
+              className={cn('w-16 shrink-0 whitespace-nowrap text-body text-foreground', labelClassName)}
+            >
               {label}
               {required ? <span className="ml-1 text-primary">*</span> : null}
             </label>
@@ -178,7 +184,10 @@ export function FormField({
             disabled && 'bg-muted',
           )}
         >
-          <label htmlFor={id} className="w-16 shrink-0 text-label text-ink-700">
+          <label
+            htmlFor={id}
+            className={cn('w-16 shrink-0 whitespace-nowrap text-label text-ink-700', labelClassName)}
+          >
             {label}
             {required ? <span className="ml-1 text-primary">*</span> : null}
           </label>

@@ -1,6 +1,6 @@
 import { images } from '@/assets/images'
 import { STORAGE_KEYS } from './keys'
-import { readSession, removeSession, writeSession } from './storage'
+import { readSession, writeSession } from './storage'
 
 /**
  * 在线客服：智能问答 + 转人工 + 会话评价。
@@ -18,7 +18,7 @@ export const SUPPORT_CATEGORIES: { value: SupportCategory | 'all'; label: string
   { value: 'afterSale', label: '售后服务' },
 ]
 
-export interface SupportFaq {
+interface SupportFaq {
   id: string
   category: SupportCategory
   question: string
@@ -234,7 +234,7 @@ function pad(value: number) {
 }
 
 /** 消息时间：HH:mm */
-export function supportClock(timestamp = Date.now()) {
+function supportClock(timestamp = Date.now()) {
   const date = new Date(timestamp)
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
@@ -316,10 +316,6 @@ export function writeSupportSession(session: SupportSession) {
   writeSession(STORAGE_KEYS.SUPPORT_SESSION, session)
 }
 
-export function clearSupportSession() {
-  removeSession(STORAGE_KEYS.SUPPORT_SESSION)
-}
-
 /** 评价页按会话 ID 读取刚结束的会话 */
 export function findSupportSession(id: string): SupportSession | null {
   const current = readSupportSession()
@@ -333,7 +329,7 @@ export function rateSupportSession(id: string, rating: SupportRating) {
 }
 
 /** 关键词命中：问题 + 关键词 + 问题字符重合度打分，达到阈值才算命中 */
-export function matchSupportFaq(text: string): SupportFaq | undefined {
+function matchSupportFaq(text: string): SupportFaq | undefined {
   const normalized = text.replace(/\s/g, '')
   if (!normalized) return undefined
 
@@ -384,15 +380,9 @@ export function agentReply(text: string, session: SupportSession): string {
   return '收到，我这边先为您核实，请稍等 1–2 分钟；有结果会第一时间在本会话回复您。'
 }
 
-export type SupportFeedbackType = 'complaint' | 'suggestion' | 'praise'
+type SupportFeedbackType = 'complaint' | 'suggestion' | 'praise'
 
-export const SUPPORT_FEEDBACK_TYPES: { value: SupportFeedbackType; label: string }[] = [
-  { value: 'complaint', label: '投诉' },
-  { value: 'suggestion', label: '建议' },
-  { value: 'praise', label: '表扬' },
-]
-
-export interface SupportFeedbackInput {
+interface SupportFeedbackInput {
   type: SupportFeedbackType
   orderId?: string
   description: string
@@ -400,7 +390,7 @@ export interface SupportFeedbackInput {
   phone: string
 }
 
-export interface SupportFeedbackRecord extends SupportFeedbackInput {
+interface SupportFeedbackRecord extends SupportFeedbackInput {
   submittedAt: number
 }
 

@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
-export type CardPadding = 'none' | 'sm' | 'md' | 'lg'
+type CardPadding = 'none' | 'sm' | 'md' | 'lg'
 
 const PADDING: Record<CardPadding, string> = {
   none: '',

@@ -58,7 +58,7 @@ type AssayBaseProps = {
  * - 复检只允许一次（单对象，不是数组），避免界面暗示可多次复检
  * - 不展示检测内部参数、设备型号、人员姓名；不提供原图/报告下载
  */
-export type AssayResultCardProps = AssayBaseProps &
+type AssayResultCardProps = AssayBaseProps &
   (
     | { breaking: true; breakingNote: ReactNode }
     | { breaking?: false; breakingNote?: ReactNode }

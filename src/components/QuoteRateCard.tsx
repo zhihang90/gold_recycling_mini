@@ -5,7 +5,7 @@ import { Button } from './Button'
 import { Card } from './Card'
 import { PriceText } from './PriceText'
 
-export type QuoteRateStatus = 'live' | 'delayed' | 'halted'
+type QuoteRateStatus = 'live' | 'delayed' | 'halted'
 
 /**
  * 状态只表达数据质量，不表达涨跌，因此不使用红色系。

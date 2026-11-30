@@ -46,7 +46,7 @@ export function EnterpriseStepBaseInfoPage() {
           <EmptyState
             icon={ShieldCheck}
             title="请先登录"
-            description="登录后可直接进行企业实名认证，无需先完成个人实名。"
+            description="登录后可选择个人或企业认证，一个账号仅可选择一种类型。"
             action={
               <Button onClick={() => navigate(paths.login, { state: loginRedirectState() })}>
                 去登录

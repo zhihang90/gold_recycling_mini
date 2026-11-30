@@ -197,7 +197,10 @@ export function BuyCheckoutPage() {
   )
   const [address, setAddress] = useState<ShippingAddress | null>(() => {
     if (addressMode === 'none') return null
-    if (addressMode === 'have') return readAddresses()[0] ?? DEFAULT_ADDRESSES[0] ?? null
+    if (addressMode === 'have') {
+      const list = readAddresses()
+      return list.find((item) => item.tag === '默认') ?? list[0] ?? DEFAULT_ADDRESSES[0] ?? null
+    }
     if (!demo) return readSelectedAddress()
     const resumed = resume?.addressId
       ? readAddresses().find((item) => item.id === resume.addressId)

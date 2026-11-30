@@ -6,6 +6,7 @@ import {
   CountdownBar,
   DetailPage,
   EmptyState,
+  InvoiceEntryCard,
   KeyValueRow,
   LogisticsSheet,
   MediaVisual,
@@ -341,6 +342,8 @@ export function BuyOrderDetailView({
         />
         {showPaid ? <KeyValueRow label="支付时间" value={order.paidAt} /> : null}
       </Card>
+
+      <InvoiceEntryCard orderId={order.id} orderType="sales" orderStatus={order.status} />
 
       <ConfirmDialog
         open={cancelOpen}

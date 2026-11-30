@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { AlertTriangle, CircleCheck, CircleX, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type NoticeTone = 'info' | 'warning' | 'danger' | 'success'
+type NoticeTone = 'info' | 'warning' | 'danger' | 'success'
 
 const STYLE: Record<NoticeTone, string> = {
   info: 'bg-info/8 ring-info/20 text-info',

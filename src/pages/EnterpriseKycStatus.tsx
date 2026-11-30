@@ -1,16 +1,10 @@
-import { BadgeCheck, CheckCircle2 } from 'lucide-react'
+import { BadgeCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import { Button, Card, EnterpriseKycStepPage } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
 import { MOCK_ENTERPRISE_KYC } from '@/mocks/member'
-import { paths } from '@/routes/paths'
-
-const BENEFITS = [
-  '企业专属金价，支持批量采购与回收',
-  '对公结算，可开具增值税专用发票',
-  '专属客户经理提供 1v1 服务',
-]
+import { paths, routePath } from '@/routes/paths'
 
 /** 企业认证结果页：静态成功页，直接进入即展示全部步骤完成。 */
 export function EnterpriseKycStatusPage() {
@@ -44,22 +38,12 @@ export function EnterpriseKycStatusPage() {
         <p className="text-caption text-subtle-foreground">认证时间：{verifiedAt}</p>
       </Card>
 
-      <Card padding="lg" className="space-y-3">
-        <p className="text-card-title text-foreground">已开通权益</p>
-        {BENEFITS.map((item) => (
-          <div key={item} className="flex items-start gap-2">
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" />
-            <p className="text-body text-foreground">{item}</p>
-          </div>
-        ))}
-      </Card>
-
-      <div className="flex gap-2 pt-1">
-        <Button variant="secondary" className="flex-1" onClick={() => navigate(paths.meProfile)}>
-          返回个人中心
-        </Button>
-        <Button className="flex-[1.4]" onClick={() => navigate(paths.buy)}>
+      <div className="flex flex-col gap-2 pt-1">
+        <Button block onClick={() => navigate(routePath('buy.enterprise'))}>
           去买金
+        </Button>
+        <Button block variant="secondary" onClick={() => navigate(paths.me)}>
+          返回我的
         </Button>
       </div>
     </EnterpriseKycStepPage>

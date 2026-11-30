@@ -38,6 +38,8 @@ export function PhotoUploader({
   readOnly = false,
   addLabel = '添加',
   addIcon: AddIcon = Plus,
+  /** 添加位内的补充说明，如「JPG/PNG」 */
+  note,
   columns = 4,
   aspect = 'square',
   showCount = true,
@@ -52,6 +54,8 @@ export function PhotoUploader({
   addLabel?: string
   /** 添加位图标，默认为加号 */
   addIcon?: LucideIcon
+  /** 添加位内的补充说明（只在未上传时显示） */
+  note?: string
   /** 每行列数，证件单张上传用 1 */
   columns?: keyof typeof COLUMNS
   /** 缩略图比例，证件类用 wide（4:3） */
@@ -106,6 +110,7 @@ export function PhotoUploader({
             >
               <AddIcon size={20} />
               <span className="text-caption">{addLabel}</span>
+              {note ? <span className="text-caption">{note}</span> : null}
               <input
                 ref={inputRef}
                 type="file"
@@ -119,9 +124,15 @@ export function PhotoUploader({
         )}
       </ul>
 
-      <p className={cn('text-caption text-subtle-foreground tabular', !showCount && 'hidden')}>
-        {value.length}/{max}
-        {hint ? ` · ${hint}` : ''}
+      <p
+        className={cn(
+          'text-caption text-subtle-foreground tabular',
+          !showCount && !hint && 'hidden',
+        )}
+      >
+        {showCount ? `${value.length}/${max}` : null}
+        {showCount && hint ? ' · ' : null}
+        {hint ?? null}
       </p>
     </div>
   )

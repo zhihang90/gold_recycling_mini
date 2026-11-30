@@ -7,7 +7,7 @@
  * 约定：`CompareRows` 自身不内置阈值、不做比较，是否高亮由页面用本函数
  * 算出 `highlight` 后传入，保证展示层无业务规则。
  */
-export const DEFAULT_DIFF_THRESHOLD = 0.05
+const DEFAULT_DIFF_THRESHOLD = 0.05
 
 export function isSignificantDiff(
   estimated: number | null | undefined,

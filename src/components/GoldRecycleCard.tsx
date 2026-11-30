@@ -1,3 +1,4 @@
+import { CircleHelp } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -45,9 +46,9 @@ export function GoldRecycleCard() {
             type="button"
             onClick={() => setTipsOpen(true)}
             aria-label="回收价计算说明"
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-caption leading-none text-subtle-foreground ring-1 ring-border-subtle transition active:bg-surface-2"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-subtle-foreground ring-1 ring-border-subtle transition active:bg-surface-2"
           >
-            ?
+            <CircleHelp size={14} aria-hidden="true" />
           </button>
         </div>
         <p className="mt-0.5 text-caption text-subtle-foreground">回收金条 / 首饰等</p>

@@ -4,6 +4,7 @@ import {
   Card,
   BottomSheet,
   Button,
+  PriceSubscribeSheet,
   ProfileCard,
   QuickActionGrid,
 } from '@/components'
@@ -16,27 +17,32 @@ import {
   CircleChevronRight,
   CircleHelp,
   CreditCard,
+  ReceiptText,
   Headphones,
   MapPin,
   MessageSquare,
+  ScanLine,
   ShieldCheck,
   UserRound,
   Wallet,
 } from 'lucide-react'
 
+import { useLiveGoldPrice } from '@/hooks/useLiveGoldPrice'
+import { round2 } from '@/lib/money'
+import { holdingsOverview } from '@/mocks/holdings'
 import {
-  getEnterpriseAuthStatus,
+  getAuthSummary,
   maskPhone,
   readMember,
   readMemberLevel,
   readNickname,
-  type EnterpriseAuthStatus,
   type Member,
 } from '@/mocks/member'
 import { readPriceSubscription } from '@/mocks/market'
+import { useWalletBalance } from '@/mocks/wallet'
 import { useReviewState } from '@/lib/useReviewState'
 import { messageUnreadCount, useMessageReadState } from '@/mocks/messages'
-import { loginRedirectState, ordersFilterPath, paths, routePath } from '@/routes/paths'
+import { loginRedirectState, paths, routePath } from '@/routes/paths'
 
 type InfoSheet = 'faq' | null
 
@@ -60,12 +66,13 @@ const REVIEW_MEMBER: Member = {
 export function MePage() {
   const navigate = useNavigate()
   const [storedMember] = useState(() => readMember())
-  /** 金价提醒订阅状态：从行情页订阅后回到本页时重新读取 */
-  const [subscription] = useState(() => readPriceSubscription())
+  const [subscription, setSubscription] = useState(() => readPriceSubscription())
+  const [alertOpen, setAlertOpen] = useState(false)
   const [infoSheet, setInfoSheet] = useState<InfoSheet>(null)
   const review = useReviewState('me')
   const accountMode = review.values.account ?? 'auto'
   const verifyMode = review.values.verify ?? 'auto'
+  const walletBalance = useWalletBalance()
 
   /** 评审开关只覆盖展示分支，不改写本地登录数据 */
   const member =
@@ -79,14 +86,53 @@ export function MePage() {
   const unread = messageUnreadCount(state)
   const goLogin = () => navigate(paths.login, { state: loginRedirectState() })
   const level = readMemberLevel()
-  const personalVerified =
-    verifyMode === 'auto' ? Boolean(member?.realNameAuth?.verifiedAt) : verifyMode === 'personal'
-  const enterpriseStatus: EnterpriseAuthStatus =
-    verifyMode === 'auto'
-      ? getEnterpriseAuthStatus(member)
+  /** 一个账号只有个人或企业一种身份，徽标统一取认证摘要 */
+  const authSummary = getAuthSummary(member)
+  const authLabel =
+    verifyMode === 'personal'
+      ? '个人已实名'
       : verifyMode === 'enterprise'
-        ? 'passed'
-        : 'unstarted'
+        ? '企业已认证'
+        : verifyMode === 'draft'
+          ? '认证中'
+          : verifyMode === 'rejected'
+            ? '已驳回'
+            : verifyMode === 'none' ||
+                authSummary.status === 'draft' ||
+                authSummary.status === 'in-progress'
+              ? '未实名'
+              : authSummary.label
+  const authVerified =
+    verifyMode === 'personal' ||
+    verifyMode === 'enterprise' ||
+    (verifyMode === 'auto' && authSummary.status === 'passed')
+  const authInProgress =
+    verifyMode === 'draft' ||
+    (verifyMode === 'auto' &&
+      authSummary.identity !== 'none' &&
+      !authVerified &&
+      authSummary.status !== 'rejected')
+  /** 实名认证行按状态直达：已认证看详情，进行中续填，还没选类型去选类型 */
+  const openAuth = () => {
+    if (verifyMode === 'personal') return navigate(paths.meAuthDetail)
+    if (verifyMode === 'enterprise') return navigate(paths.meEnterpriseAuthDetail)
+    if (verifyMode === 'draft' || verifyMode === 'rejected') return navigate(paths.meAuthType)
+    if (verifyMode === 'none' || authSummary.identity === 'none') return navigate(paths.meAuthType)
+    if (authSummary.identity === 'individual') {
+      return navigate(authSummary.status === 'passed' ? paths.meAuthDetail : paths.meAuth)
+    }
+    return navigate(
+      authSummary.status === 'passed' ? paths.meEnterpriseAuthDetail : paths.meEnterpriseAuth,
+    )
+  }
+  /** 提货核销为门店工具，仅企业账号展示入口 */
+  const isEnterpriseAccount =
+    member?.customerType === 'enterprise' || verifyMode === 'enterprise'
+
+  /** 资产概览：仅登录态展示，点击卡片进入「我的资产」 */
+  const livePrice = useLiveGoldPrice()
+  const overview = holdingsOverview()
+  const estValue = round2(overview.grams * livePrice)
 
   return (
     <TabPage contentClassName={member ? 'pt-0' : undefined}>
@@ -124,6 +170,38 @@ export function MePage() {
         <ProfileCard title="登录 / 注册" icon={UserRound} onClick={goLogin} />
       )}
 
+      {/* 资产概览：三列各自可点，余额→钱包、存金→我的购金 */}
+      {member ? (
+        <div className="-mx-4 -mt-4 grid grid-cols-3 border-b border-border-subtle bg-card text-center">
+          <button
+            type="button"
+            onClick={() => navigate(paths.meWallet, { state: { from: paths.me } })}
+            className="px-2 py-3 transition active:bg-surface-2"
+          >
+            <p className="text-body-strong tabular text-foreground">
+              {walletBalance.available.toFixed(2)}
+            </p>
+            <p className="mt-0.5 text-micro text-subtle-foreground">余额(元)</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(paths.meGold)}
+            className="px-2 py-3 transition active:bg-surface-2"
+          >
+            <p className="text-body-strong tabular text-foreground">{overview.grams}克</p>
+            <p className="mt-0.5 text-micro text-subtle-foreground">实物黄金</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(paths.meGold)}
+            className="px-2 py-3 transition active:bg-surface-2"
+          >
+            <p className="text-body-strong tabular text-gold-700">{estValue.toFixed(2)}</p>
+            <p className="mt-0.5 text-micro text-subtle-foreground">预估总价(元)</p>
+          </button>
+        </div>
+      ) : null}
+
       {/* 消息中心 + 金价涨跌提醒 */}
       <Card padding="none" className="overflow-hidden">
         <button
@@ -135,29 +213,28 @@ export function MePage() {
           <div className="min-w-0 flex-1">
             <p className="text-body text-foreground">我的消息</p>
           </div>
-          <span className="shrink-0 text-caption text-subtle-foreground">
-            {unread > 0 ? `${unread}条未读` : '暂无未读'}
-          </span>
+          {member ? (
+            <span className="shrink-0 text-caption text-subtle-foreground">
+              {unread > 0 ? `${unread}条未读` : '暂无未读'}
+            </span>
+          ) : null}
           <CircleChevronRight size={16} className="shrink-0 text-icon-muted" />
         </button>
         <div className="border-t border-border-subtle" />
         <button
           type="button"
-          onClick={member ? () => navigate(`${paths.marketAlertSettings}?tab=list`) : goLogin}
+          onClick={member ? () => setAlertOpen(true) : goLogin}
           className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-surface-2"
         >
           <Bell size={20} className="shrink-0 text-price" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="text-body text-foreground">金价涨跌提醒</p>
-            {subscription ? (
-              <p className="mt-0.5 truncate text-caption text-subtle-foreground">
-                提醒价 {subscription.targetPrice.toFixed(2)} 元/克 · 波动时将推送提醒
-              </p>
-            ) : null}
           </div>
-          <Badge tone={subscription ? 'success' : 'muted'} className="shrink-0">
-            {subscription ? '已订阅' : '未订阅'}
-          </Badge>
+          {member ? (
+            <Badge tone={subscription ? 'success' : 'muted'} className="shrink-0">
+              {subscription ? '已订阅' : '未订阅'}
+            </Badge>
+          ) : null}
           <CircleChevronRight size={16} className="shrink-0 text-icon-muted" />
         </button>
       </Card>
@@ -176,15 +253,17 @@ export function MePage() {
           iconTone="primary"
           title="实名认证"
           trailing={
-            enterpriseStatus === 'passed' || personalVerified ? (
-              <Badge tone="gold">
-                {enterpriseStatus === 'passed' ? '企业已认证' : '个人已实名'}
-              </Badge>
-            ) : (
-              <Badge tone="danger">未实名</Badge>
-            )
+            member ? (
+              authVerified ? (
+                <Badge tone="gold">{authLabel}</Badge>
+              ) : authInProgress ? (
+                <Badge tone="primary">{authLabel}</Badge>
+              ) : (
+                <Badge tone="danger">{authLabel}</Badge>
+              )
+            ) : null
           }
-          onClick={member ? () => navigate(paths.meProfile) : goLogin}
+          onClick={member ? openAuth : goLogin}
         />
         <div className="border-t border-border-subtle" />
         <EntryRow
@@ -200,7 +279,26 @@ export function MePage() {
           title="收款账户"
           onClick={member ? () => navigate(paths.meAccounts) : goLogin}
         />
+        <div className="border-t border-border-subtle" />
+        <EntryRow
+          icon={ReceiptText}
+          iconTone="info"
+          title="发票管理"
+          onClick={member ? () => navigate(routePath('me.invoices')) : goLogin}
+        />
       </Card>
+
+      {/* 提货核销：门店工具，仅企业账号展示 */}
+      {isEnterpriseAccount ? (
+        <Card padding="none" className="overflow-hidden">
+          <EntryRow
+            icon={ScanLine}
+            iconTone="success"
+            title="提货核销"
+            onClick={() => navigate(routePath('me.pickupVerify'))}
+          />
+        </Card>
+      ) : null}
 
       {/* 常用服务：图标网格，无圆圈底色 */}
       <Card padding="md">
@@ -264,17 +362,25 @@ export function MePage() {
           </div>
         ) : null}
       </BottomSheet>
+
+      {/* 金价涨跌提醒：复用行情页的订阅弹框组件 */}
+      <PriceSubscribeSheet
+        open={alertOpen}
+        onClose={() => setAlertOpen(false)}
+        onChanged={() => setSubscription(readPriceSubscription())}
+      />
     </TabPage>
   )
 }
 
 /** 卡片内统一的「图标 + 标题 + 右侧附加信息 + 右箭头」入口行；图标直接用语义色前景，无圆圈背景。 */
-type Tone = 'primary' | 'price' | 'success' | 'gold'
+type Tone = 'primary' | 'price' | 'success' | 'gold' | 'info'
 const TONE_FG: Record<Tone, string> = {
   primary: 'text-primary',
   price: 'text-price',
   success: 'text-success',
   gold: 'text-gold-700',
+  info: 'text-info',
 }
 
 function EntryRow({

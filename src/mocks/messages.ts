@@ -41,8 +41,6 @@ export interface MessageItem {
   detailAction?: MessageAction
   /** 详情次要入口：查看关联订单的目标路由 */
   orderLink?: string
-  /** 关键资金与终价类不允许删除，保留期限与交易凭证一致 */
-  deletable: boolean
   /** === 金价提醒专属字段（category === 'alert' 时使用） === */
   /** 商品名称（如「黄金涨价提醒」） */
   alertProductName?: string
@@ -76,7 +74,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     summary: '黄金涨价提醒，目标价 775.08 已触发',
     time: '今天 17:03',
     pinned: false,
-    deletable: true,
     alertProductName: '黄金涨价提醒',
     alertTargetPrice: 775.08,
     alertQuoteTime: '2026-11-23 17:03',
@@ -90,7 +87,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     summary: '黄金跌价提醒，目标价 775.06 已触发',
     time: '今天 16:56',
     pinned: false,
-    deletable: true,
     alertProductName: '黄金跌价提醒',
     alertTargetPrice: 775.06,
     alertQuoteTime: '2026-11-23 16:56',
@@ -104,7 +100,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     summary: '白银涨价提醒，目标价 9.650 已触发',
     time: '今天 15:20',
     pinned: false,
-    deletable: true,
     alertProductName: '白银涨价提醒',
     alertTargetPrice: 9.65,
     alertQuoteTime: '2026-11-23 15:20',
@@ -123,7 +118,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     remainMin: 5,
     action: { label: '尽快确认', to: '/orders/recycle/pending-confirm' },
     orderLink: '/orders/recycle/pending-confirm',
-    deletable: false,
   },
   {
     id: 'm-quote-pending',
@@ -136,7 +130,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     remainMin: 28,
     action: { label: '去确认', to: '/orders/recycle/pending-confirm' },
     orderLink: '/orders/recycle/pending-confirm',
-    deletable: false,
   },
   {
     id: 'm-pay-failed',
@@ -151,7 +144,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
       to: '/orders/recycle/pending-payment?state=failed&reason=limit',
     },
     orderLink: '/orders/recycle/pending-payment',
-    deletable: false,
   },
   {
     id: 'm-live-abnormal',
@@ -163,7 +155,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '查看录像', to: '/orders/recycle/testing?state=replay' },
     orderLink: '/orders/recycle/testing',
-    deletable: true,
   },
   {
     id: 'm-live-start',
@@ -175,7 +166,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '看直播', to: '/orders/recycle/testing?state=live' },
     orderLink: '/orders/recycle/testing',
-    deletable: true,
   },
   {
     id: 'm-order-received',
@@ -187,7 +177,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '查看订单', to: '/orders/recycle/pending-receipt' },
     orderLink: '/orders/recycle/pending-receipt',
-    deletable: true,
   },
   {
     id: 'm-logistics-abnormal',
@@ -199,7 +188,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '查看物流', to: '/orders/recycle/pending-receipt' },
     orderLink: '/orders/recycle/pending-receipt',
-    deletable: true,
   },
   {
     id: 'm-paid',
@@ -211,7 +199,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '查看凭证', to: '/orders/recycle/completed' },
     orderLink: '/orders/recycle/completed',
-    deletable: false,
   },
   {
     id: 'm-ticket-reply',
@@ -222,7 +209,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     orderId: 'RC20261101003',
     pinned: false,
     orderLink: '/orders/recycle/closed',
-    deletable: true,
   },
   {
     id: 'm-order-cancelled',
@@ -234,7 +220,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
     pinned: false,
     action: { label: '查看订单', to: '/orders/recycle/cancelled' },
     orderLink: '/orders/recycle/cancelled',
-    deletable: true,
   },
   {
     id: 'm-system-quote-valid',
@@ -245,7 +230,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
       '您的黄金回收估价单将在 24 小时后失效。估价基于当前上海黄金交易所实时金价，失效后需重新估价。请尽快完成预约与寄件，以免金价波动影响回收金额。',
     time: '11-18 09:00',
     pinned: false,
-    deletable: true,
   },
   {
     id: 'm-system-auth',
@@ -256,7 +240,6 @@ export const DEMO_MESSAGES: MessageItem[] = [
       '您提交的实名认证信息已审核通过。根据监管要求，黄金回收需完成实名核验，认证通过后您可正常使用估价、寄件、回收款结算等全部服务。',
     time: '11-17 10:30',
     pinned: false,
-    deletable: true,
   },
 ]
 

@@ -8,7 +8,7 @@ import recyclingNoticeRaw from './recycling-notice.md?raw'
  */
 const LEGAL_SOURCE_BODY = legalSourceRaw.split('\n---\n')[0]
 
-export interface AgreementDocument {
+interface AgreementDocument {
   key: string
   content: string
 }

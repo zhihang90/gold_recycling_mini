@@ -24,6 +24,7 @@ export function BottomSheet({
   onReachBottom,
   extraScrollLocks,
   disablePortal = false,
+  historyKey = '__sheet',
 }: {
   open: boolean
   onClose: () => void
@@ -42,6 +43,9 @@ export function BottomSheet({
   /** 为 true 时就地渲染在调用方 DOM 中，不 portal 到 [data-phone-frame]。
    *  适用于抽屉需要和同容器内的 absolute 元素（如 BottomActionBar）保持 DOM 层级解耦的场景 */
   disablePortal?: boolean
+  /** 该 BottomSheet 独有的 historyKey，避免多个 BottomSheet 共用同一个 `__sheet` key 时
+   *  cleanup 的 history.back 吃掉其他 sheet 或外部 navigate 刚刚 push 的 entry */
+  historyKey?: string
 }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
@@ -56,7 +60,7 @@ export function BottomSheet({
   }, [onReachBottom])
 
   // 滚动锁 + Esc + popstate + focus 归还
-  useDialogGuard({ open, onClose, panelRef, historyKey: '__sheet', extraScrollLocks })
+  useDialogGuard({ open, onClose, panelRef, historyKey, extraScrollLocks })
 
   // 挂载 / 卸载 + 进场动效
   useEffect(() => {

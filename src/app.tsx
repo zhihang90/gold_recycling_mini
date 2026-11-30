@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { APP_ROUTES, isTabPath, matchRoute } from '@/routes/routes.config'
-import { paths } from '@/routes/paths'
+import { paths, routePath } from '@/routes/paths'
 
 function NotFoundPage() {
   return (
@@ -22,11 +22,16 @@ export default function App() {
     document.title = route ? (route.pageTitle ?? route.label) : '页面不存在'
   }, [pathname])
 
-  // 只有一级页（首页 / 买金 / 订单 / 我的）展示底部 Tab
+  // 只有一级页（首页 / 买金 / 订单 / 我的）展示底部 Tab；
+  // 企业买金、企业首页由对应 Tab 分流进入，也要保留底部 Tab 以维持高亮与返回路径
+  const showTab =
+    isTabPath(pathname) ||
+    pathname === routePath('buy.enterprise') ||
+    pathname === routePath('home.enterprise')
   return (
     <>
       <PrototypeNav />
-      <Layout showTab={isTabPath(pathname)}>
+      <Layout showTab={showTab}>
         <Routes>
           {/* 默认入口进首页，未登录也能浏览行情与买金 */}
           <Route path="/" element={<Navigate to={paths.home} replace />} />

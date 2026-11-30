@@ -46,7 +46,7 @@ export function MessageDetailPage() {
 
   if (!message) {
     return (
-      <DetailPage title="消息详情" onBack={() => navigate(-1)}>
+      <DetailPage title="消息详情">
         <EmptyState
           icon={Bell}
           title="消息不存在"
@@ -63,7 +63,6 @@ export function MessageDetailPage() {
   return (
     <DetailPage
       title="消息详情"
-      onBack={() => navigate(-1)}
       footer={
         <div className="space-y-2">
           {action ? (

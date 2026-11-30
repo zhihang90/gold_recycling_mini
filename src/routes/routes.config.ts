@@ -1,24 +1,25 @@
 import type { ComponentType } from 'react'
-import type { LucideIcon } from 'lucide-react'
-import { ClipboardList, Home, LineChart, ShoppingBag, ShoppingCart, User } from 'lucide-react'
-import { ROUTE_GROUPS, ROUTE_MANIFEST, type RouteGroup, type TabIconName } from './manifest'
+import { Home, LineChart, ShoppingCart, User } from 'lucide-react'
+import { GoldBarIcon, type TabIconProps } from '@/components/GoldBarIcon'
+import { ROUTE_GROUPS, ROUTE_MANIFEST, type RouteAudience, type RouteGroup, type TabIconName } from './manifest'
 
 export { ROUTE_GROUPS }
+export type { RouteAudience }
 export type AppRouteGroup = RouteGroup
 
 /** 底部 Tab 元数据：有 tab 的路由就是一级页 */
 export interface AppTab {
   label: string
-  icon: LucideIcon
+  icon: ComponentType<TabIconProps>
   order: number
-  /** 视觉强化：Tab 栏中间入口用凸起金色按钮 */
-  emphasis?: boolean
 }
 
 export interface AppRoute {
   /** 与 manifest 一致的路由 ID，供页面状态等按路由取数 */
   id: string
   path: string
+  /** 页面服务的角色：个人 / 企业 / 公共 */
+  audience: RouteAudience
   /** 桌面左栏展示用的名称 */
   label: string
   /** 页面自身标题（浏览器标题用它）；缺省回落到 label */
@@ -37,10 +38,11 @@ export interface AppRoute {
   hidden?: boolean
 }
 
-const TAB_ICONS: Record<TabIconName, LucideIcon> = {
+const TAB_ICONS: Record<TabIconName, ComponentType<TabIconProps>> = {
   home: Home,
   chart: LineChart,
-  bag: ShoppingBag,
+  /** 买金用金条造型，配合凸起金色胶囊表达「贵金属」 */
+  gold: GoldBarIcon,
   cart: ShoppingCart,
   user: User,
 }
@@ -70,6 +72,7 @@ function resolvePage(page: string): ComponentType {
 export const APP_ROUTES: AppRoute[] = ROUTE_MANIFEST.map((route) => ({
   id: route.id,
   path: route.path,
+  audience: route.audience,
   label: route.label,
   pageTitle: route.pageTitle,
   group: route.group,
@@ -82,7 +85,6 @@ export const APP_ROUTES: AppRoute[] = ROUTE_MANIFEST.map((route) => ({
         label: route.tab.label,
         icon: TAB_ICONS[route.tab.icon],
         order: route.tab.order,
-        emphasis: route.tab.emphasis,
       }
     : undefined,
   component: resolvePage(route.page),

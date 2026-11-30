@@ -10,7 +10,7 @@ export function useDemoScene() {
   return searchParams.get('demo')
 }
 
-export interface SheetScene {
+interface SheetScene {
   /** 需要自动展开的弹层标识，如 address / bank / pickup */
   sheet: string | null
   /** 弹层状态，如 empty / list；缺省为默认态 */
