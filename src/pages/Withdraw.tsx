@@ -16,6 +16,7 @@ import {
   Toast,
 } from '@/components'
 import { useDemoScene } from '@/lib/useDemoScene'
+import { useReviewState } from '@/lib/useReviewState'
 import { readBankAccounts, tailNo } from '@/mocks/bankAccounts'
 import { createWithdrawOrder, debitWallet, useWalletBalance } from '@/mocks/wallet'
 import { paths } from '@/routes/paths'
@@ -25,7 +26,10 @@ export function WithdrawPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const demo = useDemoScene()
-  const [accounts] = useState(() => (demo === 'empty' ? [] : readBankAccounts()))
+  const review = useReviewState('me.withdraw')
+  const [allAccounts] = useState(readBankAccounts)
+  const accounts =
+    demo === 'empty' || review.values.bank === 'none' ? [] : allAccounts
   const defaultAccount = accounts.find((account) => account.isDefault) ?? accounts[0] ?? null
   const [selectedId, setSelectedId] = useState<string | null>(defaultAccount?.id ?? null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -58,6 +62,14 @@ export function WithdrawPage() {
   const canSubmit = !invalidReason && !!selected
   const arrived = canSubmit ? numeric.toFixed(2) : '0.00'
   const cardTail = selected ? tailNo(selected.cardNo) : ''
+
+  // 桌面评审：直接展示空值 / 非法 / 超出余额
+  useEffect(() => {
+    const value = review.values.amount
+    if (value === 'empty') setAmount('')
+    else if (value === 'invalid') setAmount('abc')
+    else if (value === 'insufficient') setAmount(String(Math.max(available + 1000, 1000)))
+  }, [available, review.values.amount])
 
   if (!accounts.length) {
     return (
@@ -192,7 +204,7 @@ export function WithdrawPage() {
         title="确认提现"
         description={
           selected
-            ? `提现 ${arrived} 元至${selected.bank}（尾号 ${cardTail}），手续费 0.00 元，实际到账 ${arrived} 元。提现结果实时返回。`
+            ? `提现 ${arrived} 元至${selected.bank}（尾号 ${cardTail}），手续费 0.00 元，实际到账 ${arrived} 元。提交后自动出款，通常实时到账。`
             : ''
         }
         confirmText="确认提现"
@@ -217,13 +229,11 @@ export function WithdrawPage() {
 
       <PaymentPasswordSheet
         open={payOpen}
-        amount={numeric}
-        channel="提现验证"
         onClose={() => setPayOpen(false)}
         onPaid={() => {
           if (!selected) return
           createWithdrawOrder(numeric, selected)
-          // 同步出结果：成功后立即扣减余额，回到详情页看到的即为最终结果
+          // 提交即扣减余额，详情页展示处理中并自动更新到账结果
           debitWallet(numeric)
           setPayOpen(false)
           navigate(paths.meWithdrawDetail)

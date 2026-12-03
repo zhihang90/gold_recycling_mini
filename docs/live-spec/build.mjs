@@ -14,6 +14,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
+import { preRenderAll } from './pre-render.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -26,7 +27,13 @@ const VENDOR_DIR = path.join(HERE, 'vendor')
 const GROUP_ORDER = {
   说明: 0,
   账户: 10,
-  企业认证: 20,
+  认证: 20,
+  交易: 30,
+  资金: 40,
+  企业: 50,
+  回收: 60,
+  内容: 70,
+  服务: 80,
   其他模块: 90,
 }
 
@@ -111,13 +118,18 @@ function renderMarkdown(md) {
   return { html, toc }
 }
 
-/** 校验文档里声明的路由确实在 manifest 中登记 */
+/** 校验文档里声明的路由确实在 manifest 中登记，并导出 路由 → 菜单名称 */
 async function loadManifestPaths() {
   const source = await readFile(path.join(ROOT, 'src/routes/manifest.ts'), 'utf8')
   const paths = new Set(
     [...source.matchAll(/path:\s*'([^']+)'/g)].map((match) => match[1].split('?')[0]),
   )
-  return paths
+  const labels = {}
+  for (const match of source.matchAll(/path:\s*'([^']+)'[\s\S]{0,240}?label:\s*'([^']+)'/g)) {
+    const route = match[1].split('?')[0]
+    if (!labels[route]) labels[route] = match[2]
+  }
+  return { paths, labels }
 }
 
 function routeExists(route, manifestPaths) {
@@ -217,9 +229,17 @@ async function main() {
     fail('未找到 dist/index.html，请先执行 npm run build')
   }
 
-  const manifestPaths = await loadManifestPaths()
-  const modules = await loadModules(manifestPaths)
+  const { paths: manifestPaths, labels: routeLabels } = await loadManifestPaths()
+  let modules = await loadModules(manifestPaths)
   if (modules.length === 0) fail('content/ 下没有可用的 .md 文档')
+
+  // 预渲染 mermaid（playwright headless chromium），失败不阻断构建
+  try {
+    const { modules: rendered } = await preRenderAll(modules)
+    modules = rendered
+  } catch (error) {
+    console.warn('[spec] mermaid 预渲染失败，回退到浏览器端渲染：', error.message)
+  }
 
   await rm(SPEC_DIR, { recursive: true, force: true })
   await mkdir(SPEC_DIR, { recursive: true })
@@ -235,7 +255,7 @@ async function main() {
 
   await writeFile(
     path.join(SPEC_DIR, 'docs.json'),
-    JSON.stringify({ stamp, modules }, null, 2),
+    JSON.stringify({ stamp, routeLabels, modules }, null, 2),
     'utf8',
   )
 

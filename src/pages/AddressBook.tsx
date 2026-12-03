@@ -1,7 +1,7 @@
-import { AddressBookCard, Button, ConfirmDialog, EmptyState, ListPage } from '@/components'
+import { AddressBookCard, Button, ConfirmDialog, EmptyState, ListPage, Toast } from '@/components'
 import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useReviewState } from '@/lib/useReviewState'
 import {
@@ -48,6 +48,8 @@ const REVIEW_MULTI_ADDRESSES: ShippingAddress[] = [
  */
 export function AddressBookPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const incomingToast = (location.state as { toast?: string } | null)?.toast ?? null
   const { values } = useReviewState('ship.addresses')
   const realAddresses = readAddresses()
   const initialAddresses = (() => {
@@ -65,6 +67,7 @@ export function AddressBookPage() {
   const [addresses, setAddresses] = useState<ShippingAddress[]>(initialAddresses)
   const [selectedId, setSelectedId] = useState(readSelectedAddressId)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(incomingToast)
 
   /** 评审面板切换时同步 addresses */
   useEffect(() => {
@@ -88,6 +91,7 @@ export function AddressBookPage() {
     setDefaultAddress(id)
     setSelectedId(id)
     setAddresses(readAddresses())
+    setToast('操作成功')
   }
 
   const handleDelete = () => {
@@ -103,6 +107,7 @@ export function AddressBookPage() {
 
     setAddresses(readAddresses())
     setDeleteTarget(null)
+    setToast('已删除')
   }
 
   return (
@@ -143,6 +148,7 @@ export function AddressBookPage() {
         onConfirm={handleDelete}
         onClose={() => setDeleteTarget(null)}
       />
+      <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />
     </ListPage>
   )
 }

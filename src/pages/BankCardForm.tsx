@@ -76,7 +76,7 @@ export function BankCardFormPage() {
   const handleScan = () => {
     setCardNo(DEMO_CARD_NO)
     setBank(detectBank(DEMO_CARD_NO))
-    setToast('已识别银行卡号，请核对信息')
+    setToast('已识别，请核对信息')
   }
 
   const validPhone = /^1[3-9]\d{9}$/.test(phone)
@@ -87,7 +87,7 @@ export function BankCardFormPage() {
       return
     }
     setCodeCountdown(60)
-    setToast(`验证码已发送至 ${phone}`)
+    setToast(`已发送至 ${phone}`)
   }
 
   const handleSubmit = () => {
@@ -121,6 +121,7 @@ export function BankCardFormPage() {
     window.setTimeout(() => {
       setSubmitting(false)
       setSuccessOpen(true)
+      setToast('已添加')
     }, 500)
   }
 

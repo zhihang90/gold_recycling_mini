@@ -126,7 +126,7 @@ export function PickupVerifyPage() {
     const found = readEnterpriseOrders().find(
       (order) =>
         order.id.toUpperCase() === compact.toUpperCase() ||
-        order.pickupCode.replace(/\s+/g, '') === compact ||
+        order.pickupCode?.replace(/\s+/g, '') === compact ||
         (/^\d{4,}$/.test(compact) && order.contactPhone.includes(compact)),
     )
     setResult(found ?? null)

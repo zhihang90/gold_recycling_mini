@@ -189,7 +189,10 @@ export function AddressFormPage() {
 
     // 保存中：按钮转圈并禁用，避免重复写入
     setSaving(true)
-    window.setTimeout(() => navigate(paths.ship.addresses), 500)
+    window.setTimeout(
+      () => navigate(paths.ship.addresses, { state: { toast: '已保存' } }),
+      500,
+    )
   }
 
   return (

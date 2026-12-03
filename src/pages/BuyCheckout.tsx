@@ -17,9 +17,9 @@ import {
   TextLink,
   Toast,
 } from '@/components'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BellRing, ChevronRight, ShieldCheck } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { BellRing, ChevronRight, Clock, ShieldCheck, Wallet } from 'lucide-react'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { images } from '@/assets/images'
 
@@ -44,6 +44,8 @@ import {
   writeCheckoutResume,
 } from '@/mocks/checkout'
 import { isMemberVerified, readMember } from '@/mocks/member'
+import { hasPayPassword } from '@/mocks/payPassword'
+import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
 import { DEMO_CART, readCart, writeCart } from '@/mocks/cart'
 import {
   findProduct,
@@ -61,12 +63,24 @@ import {
   updateSalesOrder,
   writeSalesOrders,
 } from '@/mocks/salesOrders'
-import { orderDetailPath, paths } from '@/routes/paths'
+import {
+  closePaymentOrders,
+  createPaymentOrder,
+  finishPaymentOrder,
+} from '@/mocks/paymentOrders'
+import { orderDetailPath, paths, routePath } from '@/routes/paths'
 
-type PayMethod = 'wechat' | 'alipay' | 'unionpay'
+type PayMethod = 'wechat' | 'alipay' | 'unionpay' | 'wallet'
 
-/** 三个支付方式的品牌图标（使用项目内图片资源） */
+/** 支付方式图标：前三方渠道用品牌图，钱包用内置图标 */
 function PayIcon({ method }: { method: PayMethod }) {
+  if (method === 'wallet') {
+    return (
+      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-sm bg-primary-soft text-primary">
+        <Wallet size={14} aria-hidden="true" />
+      </span>
+    )
+  }
   const src =
     method === 'wechat'
       ? images.payWechat
@@ -87,6 +101,7 @@ const PAY_OPTIONS: { id: PayMethod; label: string }[] = [
   { id: 'wechat', label: '微信支付' },
   { id: 'alipay', label: '支付宝' },
   { id: 'unionpay', label: '云闪付' },
+  { id: 'wallet', label: '钱包支付' },
 ]
 
 /** 《金银制品购买须知》完整条款 */
@@ -100,12 +115,13 @@ const NOTICE_PARAGRAPHS: { title?: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: '1. 订单取消与退款规则',
+    title: '1. 订单取消与锁价规则',
     body: (
       <>
         黄金属于贵金属特殊品类，根据国家法律法规、《中华人民共和国民法典》及《中华人民共和国消费者权益保护法》
-        相关规定，金银类商品不支持"七天无理由退换货"。商品发货后如无质量问题，不支持退货退款、换货；
-        如商品存在质量问题，经商家确认后可协商处理。下单前请您仔细核对商品信息，审慎下单。
+        相关规定，金银类商品不支持"七天无理由退换货"。订单提交后锁价 1 分钟，1 分钟内可主动取消，
+        超时未支付系统将自动取消；支付成功后订单不可取消。如商品存在质量问题，可按售后规则申请处理。
+        下单前请您仔细核对商品信息，审慎下单。
       </>
     ),
   },
@@ -113,10 +129,9 @@ const NOTICE_PARAGRAPHS: { title?: string; body: ReactNode }[] = [
     title: '2. 金价波动相关规定',
     body: (
       <>
-        黄金属于特殊商品，具有较高的市场波动性。由于金价波动产生的差额，商家不承担赔付义务。
-        如您在下单后因金价波动申请退款或拒收，已支付的订单将无法处理，需按订单总价支付违约金，
-        违约金标准按金价差额绝对值收取，违约金不足 100 元按 100
-        元收取。请您在下单前关注实时金价，审慎下单。
+        黄金属于特殊商品，价格随市场实时波动。订单提交后按当时金价与工费锁价 1 分钟，
+        超时未支付需重新下单并按新金价计价；支付成功后，后续金价波动不影响本单成交价格，
+        平台亦不承担金价波动产生的差额。请您在下单前关注实时金价，审慎下单。
       </>
     ),
   },
@@ -184,16 +199,20 @@ const NOTICE_PARAGRAPHS: { title?: string; body: ReactNode }[] = [
 /** 全屏确认订单页（立即购买与购物车结算共用） */
 export function BuyCheckoutPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   /** 演示直达：?demo=checkout 用购物车样例渲染，不依赖上一步数据 */
   const demo = useDemoScene() === 'checkout'
   const review = useReviewState('checkout')
   const addressMode = review.values.address ?? 'auto'
   const agreeMode = review.values.agree ?? 'auto'
+  const walletMode = review.values.wallet ?? 'auto'
+  const payPasswordMode = review.values.payPassword ?? 'auto'
   const reviewActive = addressMode !== 'auto' || agreeMode !== 'auto'
   /** 现场快照：去实名认证前写入，返回时恢复商品数量、地址与表单项 */
   const [resume] = useState(() => (demo ? readCheckoutResume() : null))
-  const [demoItems, setDemoItems] = useState<CheckoutItem[]>(() =>
-    demo ? toCheckoutItems(resume?.items.length ? resume.items : DEMO_CART) : [],
+  const [demoEntries, setDemoEntries] = useState<CheckoutEntry[]>(() =>
+    demo ? (resume?.items.length ? resume.items : DEMO_CART) : [],
   )
   const [address, setAddress] = useState<ShippingAddress | null>(() => {
     if (addressMode === 'none') return null
@@ -223,14 +242,22 @@ export function BuyCheckoutPage() {
   const [toast, setToast] = useState<string | null>(null)
   /** 提交前拦截：未实名时弹窗引导先去认证 */
   const [authDialog, setAuthDialog] = useState(false)
+  /** 提交前拦截：未设置支付密码时弹窗引导先去设置 */
+  const [payPwdDialog, setPayPwdDialog] = useState(false)
+  /** 与「我的钱包」共用实时余额：钱包支付可用性与可用余额展示 */
+  const balance = useWalletBalance()
   /** 提交中：按钮转圈并禁用，避免重复创建订单 */
   const [submitting, setSubmitting] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
+  /** 数量变更后触发重渲染，条目从存储重新读取 */
+  const [, setReloadKey] = useState(0)
   const [noticeSheet, setNoticeSheet] = useState(false)
   const [noticeSeconds, setNoticeSeconds] = useState(0)
   const [payOpen, setPayOpen] = useState(false)
   /** 拉起支付前已落单，取消支付时用它进入订单详情 */
   const [payOrderId, setPayOrderId] = useState<string | null>(null)
+  /** 本次支付窗口截止时间与支付单：用于弹层倒计时与超时关单 */
+  const [payDeadline, setPayDeadline] = useState<number | null>(null)
+  const paymentIdRef = useRef<string | null>(null)
   /** 结算页金额随实时金价刷新，提交流程内再写入订单快照 */
   useLiveGoldPrice()
 
@@ -253,14 +280,13 @@ export function BuyCheckoutPage() {
   // 内层滚动容器 ref：传给 BottomSheet 额外锁住，避免打开期间内层仍可滚
   const innerScrollRef = useRef<HTMLDivElement>(null)
 
-  // 还原 checkout items（reloadKey 用于数量变化后强制刷新）
-  const storedItems = useMemo<CheckoutItem[]>(() => {
-    const raw = readCheckout()
-    return raw ? toCheckoutItems(raw) : []
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reloadKey])
+  /**
+   * 结算条目只存商品与数量，单价在每次渲染时按实时金价重算，
+   * 保证商品金额、商品总价、应付金额跟随金价横幅同步变动。
+   */
+  const entries = demo ? demoEntries : (readCheckout() ?? [])
 
-  const items = demo ? demoItems : storedItems
+  const items = toCheckoutItems(entries)
 
   // 表单草稿：离开本页去添加/编辑地址后返回，重挂载时恢复备注、支付方式与协议勾选
   useEffect(() => {
@@ -276,12 +302,36 @@ export function BuyCheckoutPage() {
   const total = items.reduce((sum, item) => sum + item.variant.price * item.quantity, 0)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const shipping = 0 // 免运费
+  /** 应付金额：钱包支付按含运费的合计判断余额是否充足 */
+  const payable = total + shipping
+  /** 评审可强制余额充足 / 不足，不写回真实钱包 */
+  const available =
+    walletMode === 'insufficient'
+      ? 0
+      : walletMode === 'sufficient'
+        ? Math.max(balance.available, payable)
+        : balance.available
+  const walletInsufficient = available < payable
+  /** 支付密码：评审可强制未设置（引导弹窗）/ 已设置（直接弹密码面板） */
+  const payPasswordReady =
+    payPasswordMode === 'set'
+      ? true
+      : payPasswordMode === 'unset'
+        ? false
+        : hasPayPassword()
+  /** 评审「已设置」：直接弹出面板，不再受本地是否存过密码影响 */
+  const skipPayVerify = payPasswordMode === 'set'
+
+  // 余额不足时钱包支付不可选：已选中则回落到微信支付
+  useEffect(() => {
+    if (payMethod === 'wallet' && walletInsufficient) setPayMethod('wechat')
+  }, [payMethod, walletInsufficient])
 
   const updateQuantity = (variantId: string, value: number) => {
     if (demo) {
       // 演示直达只改内存，不写 checkout / cart
-      setDemoItems((prev) =>
-        prev.map((item) => (item.variant.id === variantId ? { ...item, quantity: value } : item)),
+      setDemoEntries((prev) =>
+        prev.map((entry) => (entry.variantId === variantId ? { ...entry, quantity: value } : entry)),
       )
       return
     }
@@ -320,7 +370,7 @@ export function BuyCheckoutPage() {
     navigate(`${paths.meAuth}?redirect=${encodeURIComponent(target)}`, { replace: true })
   }
 
-  /** 提交即创建待付款订单，再拉起支付密码面板 */
+  /** 提交即创建待支付订单，再拉起支付密码面板 */
   const submit = () => {
     // 必须先实名认证：未实名时弹窗引导，认证完成返回后才能继续提交
     if (!isMemberVerified(readMember())) {
@@ -333,6 +383,15 @@ export function BuyCheckoutPage() {
     }
     if (!agree) {
       setToast('请先同意《金银制品购买须知》')
+      return
+    }
+    if (payMethod === 'wallet' && walletInsufficient) {
+      setToast('钱包余额不足，请选择其他支付方式')
+      return
+    }
+    // 未设置支付密码：先引导设置，设置完成后回到本页自动拉起付款
+    if (!payPasswordReady) {
+      setPayPwdDialog(true)
       return
     }
 
@@ -366,25 +425,58 @@ export function BuyCheckoutPage() {
 
       setSubmitting(false)
       setPayOrderId(order.id)
+      setPayDeadline(order.payDeadline ?? null)
+      // 每次发起支付生成一张支付单，失败/取消后重试会再生成新单
+      const payment = createPaymentOrder(order.id, payMethod, payable)
+      paymentIdRef.current = payment?.id ?? null
       setPayOpen(true)
     }, 500)
   }
 
-  /** 支付成功：订单转为待发货，写入结果快照后进入支付成功页 */
+  /** 支付成功：订单转为待发货，钱包支付同步扣款，写入结果快照后进入支付成功页 */
   const completePayment = () => {
     if (payOrderId) {
-      updateSalesOrder(payOrderId, { status: 'pending-shipment', paidAt: salesTimeNow() })
+      if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'success')
+      updateSalesOrder(payOrderId, {
+        status: 'pending-shipment',
+        paidAt: salesTimeNow(),
+        payDeadline: undefined,
+      })
+      if (payMethod === 'wallet') payWithWallet(payable, payOrderId)
     }
-    writeCheckoutResult({ amount: total + shipping, count, createdAt: Date.now() })
+    paymentIdRef.current = null
+    setPayDeadline(null)
+    writeCheckoutResult({ amount: payable, count, createdAt: Date.now() })
     setPayOpen(false)
     // 成功页是独立路由：replace 掉确认订单，返回时不会回到已清空的结算页
     navigate(paths.checkoutSuccess, { replace: true })
   }
 
-  /** 取消支付：订单已创建，直接进入详情页继续付款 */
+  /** 支付超时：关闭支付单并把订单收敛为已取消 */
+  const expirePayment = () => {
+    if (!payOrderId) return
+    // readSalesOrders 会按 deadline 自动收敛过期订单并落盘
+    readSalesOrders()
+    updateSalesOrder(payOrderId, {
+      status: 'cancelled',
+      cancelReason: 'timeout',
+      cancelledAt: salesTimeNow(),
+      payDeadline: undefined,
+    })
+    closePaymentOrders(payOrderId)
+    paymentIdRef.current = null
+    setPayDeadline(null)
+    setPayOpen(false)
+    setToast('支付超时，订单已取消')
+  }
+
+  /** 取消支付：关闭本次支付尝试，订单保留待支付，进入详情页可继续支付 */
   const cancelPayment = () => {
     setPayOpen(false)
     if (payOrderId) {
+      closePaymentOrders(payOrderId)
+      paymentIdRef.current = null
+      setPayDeadline(null)
       navigate(orderDetailPath(payOrderId), {
         replace: true,
         state: { fromCheckout: true },
@@ -392,17 +484,35 @@ export function BuyCheckoutPage() {
     }
   }
 
-  if (items.length === 0) {
-    return (
-      <PageShell>
-        <PageHeader title="确认订单" />
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-center">
-          <p className="text-body text-muted-foreground">没有待结算的商品</p>
-          <TextLink onClick={() => navigate(paths.buy)}>去买金看看</TextLink>
-        </div>
-      </PageShell>
-    )
+  /** 去设置支付密码：带回本页路径（含 pay=1），设置完成返回后自动继续付款 */
+  const goSetupPayPassword = () => {
+    setPayPwdDialog(false)
+    const query = new URLSearchParams(location.search)
+    query.set('pay', '1')
+    const back = `${location.pathname}?${query.toString()}`
+    const target = `${routePath('me.payPassword')}?mode=set&redirect=${encodeURIComponent(back)}`
+    navigate(target, { replace: true })
   }
+
+  /** 从设置支付密码返回：密码已就绪则自动重新发起提交并拉起密码面板 */
+  const autoPayHandled = useRef(false)
+  useEffect(() => {
+    if (autoPayHandled.current || searchParams.get('pay') !== '1') return
+    autoPayHandled.current = true
+    // 去掉 pay 参数，避免刷新时重复下单
+    const next = new URLSearchParams(searchParams)
+    next.delete('pay')
+    setSearchParams(next, { replace: true })
+    if (!payPasswordReady) {
+      setPayPwdDialog(true)
+      return
+    }
+    submit()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 结算依赖购物车/立即购买写入的商品快照；没有商品说明未经过结算入口，直接回购物车
+  if (items.length === 0) return <Navigate to={paths.cart} replace />
 
   return (
     <PageShell padded={false} className="relative h-full overflow-hidden box-border">
@@ -415,6 +525,11 @@ export function BuyCheckoutPage() {
           ref={innerScrollRef}
           className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-32"
         >
+          <div className="mb-3 flex items-center gap-1.5 rounded-md bg-surface-2 px-3 py-2 text-caption text-muted-foreground">
+            <Clock size={14} className="shrink-0 text-primary" aria-hidden="true" />
+            提交订单后锁价 1 分钟，超时需按新金价重新下单
+          </div>
+
           {/* 收货地址 */}
           <Card padding="none" className="overflow-hidden">
             <button
@@ -513,16 +628,34 @@ export function BuyCheckoutPage() {
             <div className="space-y-1">
               {PAY_OPTIONS.map((opt) => {
                 const selected = payMethod === opt.id
+                // 钱包余额不足时不可选，避免下单后扣款失败
+                const disabled = opt.id === 'wallet' && walletInsufficient
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={disabled}
                     onClick={() => setPayMethod(opt.id)}
                     aria-pressed={selected}
-                    className="flex h-12 w-full items-center gap-3 rounded-md px-3 text-left transition active:bg-surface-2"
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-md px-3 py-2 text-left transition ${
+                      disabled ? 'opacity-50' : 'active:bg-surface-2'
+                    }`}
                   >
                     <PayIcon method={opt.id} />
-                    <span className="flex-1 text-body text-foreground">{opt.label}</span>
+                    <span className="flex-1">
+                      <span className="block text-body text-foreground">{opt.label}</span>
+                      {opt.id === 'wallet' ? (
+                        <span
+                          className={`block text-micro ${
+                            walletInsufficient ? 'text-destructive' : 'text-subtle-foreground'
+                          }`}
+                        >
+                          {walletInsufficient
+                            ? `余额不足（可用 ¥${available.toFixed(2)}）`
+                            : `可用余额 ¥${available.toFixed(2)}`}
+                        </span>
+                      ) : null}
+                    </span>
                     <span
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                         selected ? 'border-gold-700 bg-gold-700' : 'border-icon-muted bg-card'
@@ -638,10 +771,11 @@ export function BuyCheckoutPage() {
 
       <PaymentPasswordSheet
         open={payOpen}
-        amount={total + shipping}
-        channel={PAY_OPTIONS.find((option) => option.id === payMethod)?.label}
         onClose={cancelPayment}
         onPaid={completePayment}
+        skipVerify={skipPayVerify}
+        deadline={payDeadline ?? undefined}
+        onExpired={expirePayment}
       />
 
       {/* 未实名拦截：先认证再下单 */}
@@ -657,6 +791,17 @@ export function BuyCheckoutPage() {
         confirmText="去认证"
         onConfirm={goAuth}
         onClose={() => setAuthDialog(false)}
+      />
+
+      {/* 未设置支付密码拦截：设置完成后自动回到本页继续付款 */}
+      <ConfirmDialog
+        open={payPwdDialog}
+        title="请先设置支付密码"
+        description="为保障资金安全，付款前需设置 6 位支付密码。设置完成后将自动返回本页继续付款。"
+        cancelText="暂不支付"
+        confirmText="去设置"
+        onConfirm={goSetupPayPassword}
+        onClose={() => setPayPwdDialog(false)}
       />
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />

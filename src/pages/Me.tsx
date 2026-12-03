@@ -119,8 +119,17 @@ export function MeScreen({
       authSummary.identity !== 'none' &&
       !authVerified &&
       authSummary.status !== 'rejected')
-  /** 实名认证行按状态直达：已认证看详情，进行中续填，还没选类型去选类型 */
+  /** 实名认证行按状态直达：企业「我的」固定走企业认证，个人「我的」按账号身份分支 */
   const openAuth = () => {
+    if (enterprise) {
+      if (verifyMode === 'enterprise') return navigate(paths.meEnterpriseAuthDetail)
+      if (verifyMode === 'draft' || verifyMode === 'rejected' || verifyMode === 'none') {
+        return navigate(paths.meEnterpriseAuth)
+      }
+      return navigate(
+        authSummary.status === 'passed' ? paths.meEnterpriseAuthDetail : paths.meEnterpriseAuth,
+      )
+    }
     if (verifyMode === 'personal') return navigate(paths.meAuthDetail)
     if (verifyMode === 'enterprise') return navigate(paths.meEnterpriseAuthDetail)
     if (verifyMode === 'draft' || verifyMode === 'rejected') return navigate(paths.meAuthType)
@@ -134,7 +143,7 @@ export function MeScreen({
   }
   /** 提货核销为门店工具，仅企业账号展示入口 */
   const isEnterpriseAccount =
-    member?.customerType === 'enterprise' || verifyMode === 'enterprise'
+    enterprise || member?.customerType === 'enterprise' || verifyMode === 'enterprise'
 
   /** 资产概览：仅登录态展示，点击卡片进入「我的资产」 */
   const livePrice = useLiveGoldPrice()
@@ -177,8 +186,8 @@ export function MeScreen({
         <ProfileCard title="登录 / 注册" icon={UserRound} onClick={goLogin} />
       )}
 
-      {/* 资产概览：三列各自可点，余额→钱包、存金→我的购金 */}
-      {member ? (
+      {/* 资产概览：需实名认证通过才展示（钱包和购金依赖实名开通） */}
+      {member && authVerified ? (
         <div className="-mx-4 -mt-4 grid grid-cols-3 border-b border-border-subtle bg-card text-center">
           <button
             type="button"
@@ -248,13 +257,21 @@ export function MeScreen({
 
       {/* 业务入口（订单 + 账户工具） */}
       <Card padding="none" className="overflow-hidden">
-        <EntryRow
-          icon={Wallet}
-          iconTone="primary"
-          title="我的订单"
-          onClick={member ? () => navigate(paths.orders) : goLogin}
-        />
-        <div className="border-t border-border-subtle" />
+        {authVerified ? (
+          <>
+            <EntryRow
+              icon={Wallet}
+              iconTone="primary"
+              title="我的订单"
+              onClick={
+                member
+                  ? () => navigate(enterprise ? routePath('orders.enterprise') : paths.orders)
+                  : goLogin
+              }
+            />
+            <div className="border-t border-border-subtle" />
+          </>
+        ) : null}
         <EntryRow
           icon={ShieldCheck}
           iconTone="primary"

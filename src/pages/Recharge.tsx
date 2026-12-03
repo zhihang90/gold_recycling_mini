@@ -1,46 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
 
-import {
-  BottomSheet,
-  Button,
-  Card,
-  Chip,
-  ChipRow,
-  DetailPage,
-  InlineNotice,
-  KeyValueRow,
-  Toast,
-} from '@/components'
-import { formatDateTime } from '@/lib/money'
+import { Button, Card, Chip, ChipRow, DetailPage, InlineNotice, KeyValueRow, Toast } from '@/components'
 import {
   RECHARGE_PAYEE,
   RECHARGE_RULES,
-  SAMPLE_RECHARGE_ORDER,
   createRechargeOrder,
-  creditWallet,
   formatAccountNo,
-  maskAccountNo,
 } from '@/mocks/wallet'
-import { paths } from '@/routes/paths'
+import { useReviewState } from '@/lib/useReviewState'
+import { paths, routePath } from '@/routes/paths'
 
 const QUICK_AMOUNTS = [500, 1000, 5000, 10000]
 
-type Stage = 'form' | 'submitted'
-
-/** 充值：金额与专属收款账号同屏，提交后弹"已提交"确认层 */
+/** 充值：金额与专属收款账号同屏，提交转账后进入检测页 */
 export function RechargePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [stage, setStage] = useState<Stage>('form')
-  const [order, setOrder] = useState(() => ({
-    ...SAMPLE_RECHARGE_ORDER,
-    createdAt: Date.now(),
-  }))
 
   const [amount, setAmount] = useState('1000')
   const [toast, setToast] = useState<string | null>(null)
+  const review = useReviewState('me.recharge')
+
+  // 桌面评审：直接展示空值 / 非法 / 超限金额
+  useEffect(() => {
+    const value = review.values.amount
+    if (value === 'empty') setAmount('')
+    else if (value === 'invalid') setAmount('abc')
+    else if (value === 'min') setAmount('0.01')
+    else if (value === 'max') setAmount('999999')
+  }, [review.values.amount])
 
   const numeric = Number(amount)
   const invalidReason = !amount.trim()
@@ -59,7 +49,7 @@ export function RechargePage() {
     const text = `收款户名：${RECHARGE_PAYEE.holder}\n收款账号：${RECHARGE_PAYEE.accountNo}\n开户行：${RECHARGE_PAYEE.bank}\n开户地：${RECHARGE_PAYEE.city}\n转账金额：${payAmount}`
     try {
       await navigator.clipboard.writeText(text)
-      setToast('收款信息已复制')
+      setToast('已复制')
     } catch {
       setToast('复制失败，请长按账号手动复制')
     }
@@ -71,21 +61,11 @@ export function RechargePage() {
       return
     }
     createRechargeOrder(numeric)
-    setOrder(createRechargeOrder(numeric))
-    setStage('submitted')
-  }
-
-  /**
-   * 先入账再带着弹层直接跳钱包：不关闭弹层，避免先回表单页再跳转的闪屏；
-   * 余额写入 store 后钱包页首帧即为新余额。
-   */
-  const handleConfirm = () => {
-    creditWallet(order.amount)
-    navigate(paths.meWallet, { replace: true, state: location.state })
+    // 进入检测页：系统检测到账后自动入账，用户无需确认
+    navigate(routePath('me.recharge.detail'), { replace: true })
   }
 
   return (
-    <>
       <DetailPage
         title="充值"
         onBack={() => navigate(paths.meWallet, { state: location.state })}
@@ -163,49 +143,5 @@ export function RechargePage() {
 
         <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />
       </DetailPage>
-
-      {/* 提交确认层：简洁告知已提交，点"好的"回钱包 */}
-      {stage === 'submitted' ? (
-        <BottomSheet
-          open
-          onClose={handleConfirm}
-          onBack={handleConfirm}
-          title="充值"
-          historyKey="recharge-submitted"
-          footer={
-            <Button block onClick={handleConfirm}>
-              好的
-            </Button>
-          }
-        >
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gold-50 text-gold-700 ring-4 ring-gold-100">
-              <CheckCircle2 size={32} aria-hidden="true" />
-            </span>
-            <p className="text-body-strong text-foreground">充值请求已提交</p>
-            <p className="text-caption text-subtle-foreground">
-              后台将自动处理到账，成功后余额自动更新。
-            </p>
-            <div className="mt-2 grid w-full grid-cols-2 gap-0 rounded-md ring-1 ring-border-subtle">
-              <div className="border-r border-border-subtle px-3 py-3">
-                <p className="text-caption text-subtle-foreground">充值金额</p>
-                <p className="mt-1 text-section tabular text-gold-700">
-                  {order.amount.toFixed(2)} 元
-                </p>
-              </div>
-              <div className="px-3 py-3">
-                <p className="text-caption text-subtle-foreground">收款账号</p>
-                <p className="mt-1 text-body tabular text-foreground">
-                  {maskAccountNo(order.accountNo)}
-                </p>
-              </div>
-            </div>
-            <p className="text-caption text-subtle-foreground">
-              提交时间：{formatDateTime(order.createdAt)}
-            </p>
-          </div>
-        </BottomSheet>
-      ) : null}
-    </>
   )
 }

@@ -8,9 +8,8 @@ import {
   ListItem,
   Toast,
 } from '@/components'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Building2, ShieldCheck, ShieldX } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { maskPhone } from '@/mocks/addressBook'
 import {
   clearMember,
@@ -21,21 +20,36 @@ import {
   saveNickname,
   type AuthSummary,
 } from '@/mocks/member'
-import { paths } from '@/routes/paths'
+import { hasPayPassword } from '@/mocks/payPassword'
+import { paths, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
 
 /** 个人信息页：头像昵称、账号安全（手机/实名/注销）、退出登录。 */
 export function ProfileInfoPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [member, setMember] = useState(() => readMember())
   const [toast, setToast] = useState<string | null>(null)
   const [nicknameOpen, setNicknameOpen] = useState(false)
   const [nicknameInput, setNicknameInput] = useState('')
   const [nicknameError, setNicknameError] = useState<string | undefined>()
-  const [logoutOpen, setLogoutOpen] = useState(false)
+  const [authGateOpen, setAuthGateOpen] = useState(false)
+  /** 从设置页返回后重新读取密码状态 */
+  const [payPasswordSet, setPayPasswordSet] = useState(hasPayPassword)
+  useEffect(() => {
+    setPayPasswordSet(hasPayPassword())
+  }, [location.key])
 
   const review = useReviewState('me.profile')
   const reviewAuth = review.values.auth ?? 'auto'
+  const reviewPayPassword = review.values.payPassword ?? 'auto'
+  /** 评审可覆盖支付密码行：未设置 / 修改密码 */
+  const payPasswordReady =
+    reviewPayPassword === 'set'
+      ? true
+      : reviewPayPassword === 'unset'
+        ? false
+        : payPasswordSet
   /** 评审可覆盖五种认证分支，不写回真实账号数据 */
   const auth: AuthSummary =
     reviewAuth === 'none'
@@ -59,10 +73,16 @@ export function ProfileInfoPage() {
       : auth.identity === 'none' || auth.status === 'rejected'
         ? 'text-destructive'
         : 'text-primary'
-  const AuthIcon =
-    auth.identity === 'enterprise' ? Building2 : auth.identity === 'individual' ? ShieldCheck : ShieldX
-  /** 未提交任何资料（仅选过认证类型）时统一展示「未实名」 */
-  const authLabel = auth.status === 'draft' || auth.status === 'in-progress' ? '未实名' : auth.label
+  const authLabel =
+    auth.status === 'passed'
+      ? auth.label
+      : auth.status === 'rejected'
+        ? '认证失败'
+        : auth.identity === 'individual' && (auth.status === 'draft' || auth.status === 'in-progress')
+          ? '认证中'
+          : auth.status === 'draft' || auth.status === 'in-progress'
+            ? '未实名'
+            : auth.label
 
   const openAuth = () => {
     if (auth.identity === 'none') {
@@ -76,11 +96,25 @@ export function ProfileInfoPage() {
     navigate(auth.status === 'passed' ? paths.meEnterpriseAuthDetail : paths.meEnterpriseAuth)
   }
 
+  /** 未实名先引导认证；已设置则人脸识别后修改，未设置直接进入设置 */
+  const openPayPassword = () => {
+    if (auth.status !== 'passed') {
+      setAuthGateOpen(true)
+      return
+    }
+    const redirect = encodeURIComponent(paths.meProfile)
+    if (payPasswordReady) {
+      const query = new URLSearchParams({ mode: 'change', redirect: paths.meProfile })
+      navigate(`${routePath('me.payPasswordFace')}?${query.toString()}`)
+      return
+    }
+    navigate(`${routePath('me.payPassword')}?mode=set&redirect=${redirect}`)
+  }
+
   const handleLogout = () => {
     clearMember()
     setMember(null)
-    setLogoutOpen(false)
-    navigate(paths.login, { replace: true })
+    navigate(paths.login, { replace: true, state: { toast: '已退出' } })
   }
 
   const openNicknameSheet = () => {
@@ -98,7 +132,7 @@ export function ProfileInfoPage() {
     saveNickname(name)
     setMember(readMember())
     setNicknameOpen(false)
-    setToast('昵称已修改')
+    setToast('已修改')
   }
 
   return (
@@ -133,27 +167,47 @@ export function ProfileInfoPage() {
           <ListItem title="手机号" right={member ? maskPhone(member.phone) : ''} divider />
           <ListItem
             title="实名认证"
-            icon={AuthIcon}
             right={<span className={authTone}>{authLabel}</span>}
             showArrow
+            divider
             onClick={openAuth}
+          />
+          <ListItem
+            title="支付密码"
+            right={
+              <span
+                className={
+                  auth.status !== 'passed'
+                    ? 'text-subtle-foreground'
+                    : payPasswordReady
+                      ? 'text-muted-foreground'
+                      : 'text-primary'
+                }
+              >
+                {auth.status !== 'passed' ? '未实名' : payPasswordReady ? '修改密码' : '未设置'}
+              </span>
+            }
+            showArrow
+            onClick={openPayPassword}
           />
         </Card>
       </section>
 
-      <Button variant="secondary" block onClick={() => setLogoutOpen(true)} disabled={!member}>
+      <Button variant="secondary" block onClick={handleLogout} disabled={!member}>
         退出登录
       </Button>
 
       <ConfirmDialog
-        open={logoutOpen}
-        title="退出登录"
-        description="退出后需重新登录，才能查看订单、资产等个人信息。确认要退出当前账号吗？"
+        open={authGateOpen}
+        title="需先完成实名认证"
+        description="完成实名认证后钱包自动开通，即可设置支付密码。"
         cancelText="取消"
-        confirmText="退出登录"
-        tone="danger"
-        onConfirm={handleLogout}
-        onClose={() => setLogoutOpen(false)}
+        confirmText="去实名认证"
+        onConfirm={() => {
+          setAuthGateOpen(false)
+          navigate(paths.meAuthType)
+        }}
+        onClose={() => setAuthGateOpen(false)}
       />
 
       <Toast open={toast !== null} message={toast ?? ''} onClose={() => setToast(null)} />

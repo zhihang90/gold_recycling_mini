@@ -16,13 +16,13 @@ export type RecycleStatus =
   | 'closed'
 
 /** C 端阶段：客观业务进度，用户侧只读；待打款不占阶段，作为「确认终价」的子节点 */
-export type RecycleStage = 'review' | 'shipping' | 'testing' | 'confirm' | 'done'
+type RecycleStage = 'review' | 'shipping' | 'testing' | 'confirm' | 'done'
 
 /** 列表 Tab：用户视角的待办聚合，与系统状态多对一 */
 export type RecycleTab = 'all' | 'pending-ship' | 'pending-confirm' | 'completed' | 'after-sale'
 
 /** 物流轨迹节点：按时间倒序存放，第一条为最新 */
-export interface LogisticsEntry {
+interface LogisticsEntry {
   time: string
   text: string
 }

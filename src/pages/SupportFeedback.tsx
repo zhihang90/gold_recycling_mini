@@ -42,7 +42,7 @@ export function SupportFeedbackPage() {
       phone: phone.trim(),
     })
     navigate(routePath('support.home'), {
-      state: { toast: '已收到你的反馈，我们将在 1 个工作日内联系你' },
+      state: { toast: '已提交' },
     })
   }
 

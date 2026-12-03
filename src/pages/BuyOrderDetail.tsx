@@ -16,7 +16,7 @@ import {
   SupportFab,
   Toast,
 } from '@/components'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
@@ -27,6 +27,7 @@ import { findProduct } from '@/mocks/goldShop'
 import { DEMO_LOGISTICS_GROUPS, formatShippingAddress, type LogisticsInfo } from '@/mocks/logistics'
 import { feePerGram } from '@/mocks/pricing'
 import {
+  AUTO_CONFIRM_MS,
   SALES_FILTERS,
   SALES_PAY_LABEL,
   SALES_STATUS_LABEL,
@@ -39,14 +40,36 @@ import {
   type SalesOrder,
   type SalesStatus,
 } from '@/mocks/salesOrders'
-import { paths } from '@/routes/paths'
+import {
+  DEMO_AFTER_SALES,
+  activeAfterSaleOf,
+  canApplyAfterSale,
+  AFTER_SALE_STATUS_LABEL,
+} from '@/mocks/afterSales'
+import { closePaymentOrders, createPaymentOrder, finishPaymentOrder } from '@/mocks/paymentOrders'
+import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
+import { paths, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
 
 /** 评审切换「待收货」时补一条演示运单，避免物流卡缺失 */
 const DEMO_EXPRESS_FALLBACK = { company: '顺丰速运', no: 'SF1234567890123' }
 
+/** 取消原因文案：用户取消 / 超时未支付 / 支付异常关闭 */
+const CANCEL_REASON_LABEL: Record<NonNullable<SalesOrder['cancelReason']>, string> = {
+  user: '用户取消',
+  timeout: '超时未支付',
+  'payment-error': '支付异常关闭',
+}
+
 /** 底部操作标识：具体文案、样式与行为集中在视图内实现 */
-type OrderAction = 'cancel' | 'pay' | 'viewLogistics' | 'confirmReceipt' | 'rebuy'
+type OrderAction =
+  | 'cancel'
+  | 'pay'
+  | 'viewLogistics'
+  | 'confirmReceipt'
+  | 'rebuy'
+  | 'applyAfterSale'
+  | 'viewAfterSale'
 
 /**
  * 各状态的页面结构配置：结构差异只看这张表，不再散落在 JSX 条件里。
@@ -63,7 +86,6 @@ const STATUS_VIEWS: Record<SalesStatus, StatusView> = {
   'pending-receipt': { actions: ['viewLogistics', 'confirmReceipt'] },
   completed: { actions: ['viewLogistics', 'rebuy'] },
   cancelled: { actions: ['rebuy'] },
-  'after-sale': { actions: ['viewLogistics'] },
 }
 
 /** 订单状态 → 订单列表对应的分类筛选；列表没有该筛选（如已取消）时回到全部 */
@@ -149,21 +171,29 @@ export function BuyOrderDetailPage() {
     )
   }
 
-  const override = reviewStatus !== 'auto'
+  // 历史评审值可能残留已移除的「售后中」，不在订单主状态内则忽略
+  const override = reviewStatus !== 'auto' && reviewStatus in STATUS_VIEWS
+  /** 评审「售后中」：切到带进行中售后的演示订单；演示售后单不受会话存储影响 */
+  const afterSaleDemo =
+    reviewStatus === 'after-sale'
+      ? DEMO_AFTER_SALES.find((item) => item.status === 'processing')
+      : undefined
+  const base = (afterSaleDemo && findSalesOrder(afterSaleDemo.orderId)) || order
   const displayed: SalesOrder = override
     ? {
-        ...order,
+        ...base,
         status: reviewStatus as SalesStatus,
         express:
-          order.express ?? (reviewStatus === 'pending-receipt' ? DEMO_EXPRESS_FALLBACK : undefined),
+          base.express ?? (reviewStatus === 'pending-receipt' ? DEMO_EXPRESS_FALLBACK : undefined),
       }
-    : order
+    : base
 
   return (
     <BuyOrderDetailView
       order={displayed}
       onOrderChange={setOrder}
-      persist={!override}
+      persist={!override && !afterSaleDemo}
+      forceAfterSale={Boolean(afterSaleDemo)}
       onBack={
         fromCheckout
           ? () => navigate(ordersListPath(displayed.status), { replace: true })
@@ -183,12 +213,15 @@ export function BuyOrderDetailView({
   onOrderChange,
   persist = false,
   onBack,
+  forceAfterSale = false,
 }: {
   order: SalesOrder
   onOrderChange: (order: SalesOrder) => void
   persist?: boolean
   /** 自定义返回行为：默认按浏览器历史回退 */
   onBack?: () => void
+  /** 评审「售后中」：会话存储里的售后单可能已被处理，按演示单兜底展示 */
+  forceAfterSale?: boolean
 }) {
   const navigate = useNavigate()
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -196,12 +229,45 @@ export function BuyOrderDetailView({
   const [logisticsOpen, setLogisticsOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  /** 钱包支付订单再次支付时，先校验可用余额 */
+  const balance = useWalletBalance()
+  /** 本次支付尝试生成的支付单 */
+  const paymentIdRef = useRef<string | null>(null)
 
   const total = salesTotal(order)
+  /** 立即支付：钱包订单余额不足时拦截 */
+  const startPay = () => {
+    if (order.payMethod === 'wallet' && balance.available < total) {
+      setToast('钱包余额不足，请先充值后再支付')
+      return
+    }
+    // 每次发起支付生成一张支付单，取消后重试会再生成新单
+    const payment = createPaymentOrder(order.id, order.payMethod ?? 'wechat', total)
+    paymentIdRef.current = payment?.id ?? null
+    setPayOpen(true)
+  }
   const count = salesCount(order)
-  /** 已支付：有待付款以外的状态且存在支付时间；评审切到待付款时不展示支付信息 */
+  /** 已支付：有待支付以外的状态且存在支付时间；评审切到待支付时不展示支付信息 */
   const showPaid = Boolean(order.paidAt) && order.status !== 'pending-payment'
-  const view = STATUS_VIEWS[order.status]
+  /** 售后由售后单派生：进行中显示进度，可申请时提供入口 */
+  const afterSale =
+    activeAfterSaleOf(order.id) ??
+    (forceAfterSale ? DEMO_AFTER_SALES.find((item) => item.orderId === order.id) : undefined)
+  const canApplyAfterSaleNow = canApplyAfterSale(order)
+  /** 待收货：按发货时间计算自动确认剩余天数 */
+  const shippedAt = order.status === 'pending-receipt' ? order.shippedAt : undefined
+  const autoConfirmDaysLeft = shippedAt
+    ? Math.max(0, Math.ceil((shippedAt + AUTO_CONFIRM_MS - Date.now()) / (24 * 60 * 60 * 1000)))
+    : null
+  const actions: OrderAction[] = [...STATUS_VIEWS[order.status].actions]
+  if (order.status === 'completed') {
+    // 售后中：售后进度是唯一的主操作，不再提供「再次购买」
+    if (afterSale) {
+      const rebuyIndex = actions.indexOf('rebuy')
+      if (rebuyIndex >= 0) actions.splice(rebuyIndex, 1)
+      actions.splice(1, 0, 'viewAfterSale')
+    } else if (canApplyAfterSaleNow) actions.splice(1, 0, 'applyAfterSale')
+  }
 
   /** 物流弹层数据：与订单列表共用同一份演示轨迹，缺运单时用演示单号兜底 */
   const logisticsInfo: LogisticsInfo = {
@@ -223,7 +289,7 @@ export function BuyOrderDetailView({
   const copyTracking = async (trackingNo: string) => {
     if (!trackingNo) return
     await navigator.clipboard?.writeText(trackingNo)
-    setToast('运单号已复制')
+    setToast('已复制')
   }
 
   const rebuy = () => {
@@ -232,15 +298,26 @@ export function BuyOrderDetailView({
   }
 
   const pay = () => {
-    applyStatus('pending-shipment', { paidAt: salesTimeNow() })
+    // 钱包支付的订单与确认页口径一致：扣减余额并写入余额变动明细
+    if (order.payMethod === 'wallet') payWithWallet(total, order.id)
+    if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'success')
+    paymentIdRef.current = null
+    applyStatus('pending-shipment', { paidAt: salesTimeNow(), payDeadline: undefined })
     writeCheckoutResult({ amount: total, count, createdAt: Date.now() })
     navigate(paths.checkoutSuccess, { replace: true })
   }
 
-  /** 待付款超时：金价波动大，超过 1 分钟自动取消 */
+  /** 待支付超时：金价波动大，超过 1 分钟自动取消 */
   const expirePay = () => {
     if (order.status !== 'pending-payment') return
-    applyStatus('cancelled')
+    if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'closed')
+    paymentIdRef.current = null
+    closePaymentOrders(order.id)
+    applyStatus('cancelled', {
+      cancelReason: 'timeout',
+      cancelledAt: salesTimeNow(),
+      payDeadline: undefined,
+    })
     setPayOpen(false)
     setToast('支付超时，订单已取消')
   }
@@ -251,7 +328,7 @@ export function BuyOrderDetailView({
     { label: string; variant?: 'secondary'; onClick: () => void }
   > = {
     cancel: { label: '取消订单', variant: 'secondary', onClick: () => setCancelOpen(true) },
-    pay: { label: '立即支付', onClick: () => setPayOpen(true) },
+    pay: { label: '立即支付', onClick: startPay },
     viewLogistics: {
       label: '查看物流',
       variant: 'secondary',
@@ -262,12 +339,23 @@ export function BuyOrderDetailView({
       onClick: () => setReceiptOpen(true),
     },
     rebuy: { label: '再次购买', onClick: rebuy },
+    applyAfterSale: {
+      label: '申请售后',
+      variant: 'secondary',
+      onClick: () => navigate(`${routePath('orders.buy.afterSaleApply')}?orderId=${order.id}`),
+    },
+    viewAfterSale: {
+      label: '售后进度',
+      onClick: () => {
+        if (afterSale) navigate(`${routePath('orders.buy.afterSaleDetail')}?id=${afterSale.id}`)
+      },
+    },
   }
 
   const footer =
-    view.actions.length > 0 ? (
-      <div className={view.actions.length > 1 ? 'grid grid-cols-2 gap-2' : undefined}>
-        {view.actions.map((action) => {
+    actions.length > 0 ? (
+      <div className={actions.length > 1 ? 'grid grid-cols-2 gap-2' : undefined}>
+        {actions.map((action) => {
           const { label, variant, onClick } = actionMap[action]
           return (
             <Button key={action} block variant={variant} onClick={onClick}>
@@ -281,9 +369,13 @@ export function BuyOrderDetailView({
   return (
     <DetailPage title="订单详情" footer={footer} onBack={onBack}>
       <OrderStatusHeader
-        status={SALES_STATUS_LABEL[order.status]}
+        status={
+          afterSale && order.status === 'completed' ? '售后中' : SALES_STATUS_LABEL[order.status]
+        }
         note={`共 ${count} 件商品 · 合计 ¥${total.toLocaleString()}`}
-        tone={SALES_STATUS_TONE[order.status]}
+        tone={
+          afterSale && order.status === 'completed' ? 'violet' : SALES_STATUS_TONE[order.status]
+        }
       />
 
       {order.status === 'pending-payment' && order.payDeadline ? (
@@ -341,21 +433,49 @@ export function BuyOrderDetailView({
           value={showPaid && order.payMethod ? SALES_PAY_LABEL[order.payMethod] : '未选择'}
         />
         {showPaid ? <KeyValueRow label="支付时间" value={order.paidAt} /> : null}
+        {order.status === 'cancelled' ? (
+          <KeyValueRow label="取消原因" value={CANCEL_REASON_LABEL[order.cancelReason ?? 'user']} />
+        ) : null}
+        {order.status === 'pending-receipt' ? (
+          <KeyValueRow
+            label="收货说明"
+            value={
+              autoConfirmDaysLeft === null
+                ? '签收后满 3 天自动确认收货'
+                : autoConfirmDaysLeft > 0
+                  ? `还剩 ${autoConfirmDaysLeft} 天自动确认收货`
+                  : '今日将自动确认收货'
+            }
+          />
+        ) : null}
+        {afterSale ? (
+          <KeyValueRow label="售后状态" value={AFTER_SALE_STATUS_LABEL[afterSale.status]} />
+        ) : null}
       </Card>
 
-      <InvoiceEntryCard orderId={order.id} orderType="sales" orderStatus={order.status} />
+      <InvoiceEntryCard
+        orderId={order.id}
+        orderType="sales"
+        orderStatus={order.status}
+        afterSale={Boolean(afterSale)}
+      />
 
       <ConfirmDialog
         open={cancelOpen}
         title="取消订单"
-        description="待付款订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
+        description="待支付订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
         cancelText="再想想"
         confirmText="确认取消"
         tone="danger"
         onConfirm={() => {
-          applyStatus('cancelled')
+          applyStatus('cancelled', {
+            cancelReason: 'user',
+            cancelledAt: salesTimeNow(),
+            payDeadline: undefined,
+          })
+          closePaymentOrders(order.id)
           setCancelOpen(false)
-          setToast('订单已取消')
+          setToast('已取消')
         }}
         onClose={() => setCancelOpen(false)}
       />
@@ -367,22 +487,26 @@ export function BuyOrderDetailView({
         cancelText="再想想"
         confirmText="确认收货"
         onConfirm={() => {
-          applyStatus('completed')
+          applyStatus('completed', { completedAt: salesTimeNow() })
           setReceiptOpen(false)
-          setToast('已确认收货')
+          setToast('已收货')
         }}
         onClose={() => setReceiptOpen(false)}
       />
 
       <PaymentPasswordSheet
         open={payOpen}
-        amount={total}
-        channel={SALES_PAY_LABEL[order.payMethod ?? 'wechat']}
-        onClose={() => setPayOpen(false)}
+        onClose={() => {
+          closePaymentOrders(order.id)
+          paymentIdRef.current = null
+          setPayOpen(false)
+        }}
         onPaid={() => {
           setPayOpen(false)
           pay()
         }}
+        deadline={order.payDeadline}
+        onExpired={expirePay}
       />
 
       <LogisticsSheet

@@ -13,6 +13,7 @@ import {
   Toast,
 } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
+import { useReviewState } from '@/lib/useReviewState'
 import { submitEnterpriseKyc, type EnterpriseKyc } from '@/mocks/member'
 import { loginRedirectState, paths } from '@/routes/paths'
 
@@ -29,6 +30,9 @@ function maskAccount(accountNo: string): string {
 export function EnterpriseStepBankVerifyPage() {
   const navigate = useNavigate()
   const { member, draft, update } = useEnterpriseKyc({ seedMock: true })
+  const review = useReviewState('me.enterprise.bankVerify')
+  const reviewState = review.values.state ?? 'auto'
+  const reviewLocked = reviewState !== 'auto'
   const [toast, setToast] = useState<string | null>(null)
   // 演示：默认带出一笔区间内的金额，免去手填
   const [userAmount, setUserAmount] = useState('0.05')
@@ -78,32 +82,38 @@ export function EnterpriseStepBankVerifyPage() {
   }
 
   const handleConfirm = () => {
+    if (reviewLocked) return
     const amt = Number.parseFloat(userAmount)
     if (Number.isNaN(amt) || amt < MIN_AMOUNT || amt > MAX_AMOUNT) {
       setToast(`请输入 ¥${MIN_AMOUNT.toFixed(2)}~¥${MAX_AMOUNT.toFixed(2)} 之间的金额`)
       return
     }
     update('bank', { verifyStatus: 'verified' })
-    setToast('对公账户已验证通过')
+    setToast('已验证')
     // 等待草稿写回后再提交，确保使用已验证状态
     setConfirmed(true)
   }
 
-  const footer = (
-    <div className="flex gap-3">
-      <Button
-        variant="tertiary"
-        size="lg"
-        className="flex-1"
-        onClick={() => navigate(paths.meEnterpriseStepBank)}
-      >
-        上一步
+  const footer =
+    reviewState === 'verified' ? (
+      <Button size="lg" onClick={() => navigate(paths.meKycStatus)}>
+        查看认证结果
       </Button>
-      <Button size="lg" className="flex-[2]" onClick={handleConfirm}>
-        确认金额并验证
-      </Button>
-    </div>
-  )
+    ) : (
+      <div className="flex gap-3">
+        <Button
+          variant="tertiary"
+          size="lg"
+          className="flex-1"
+          onClick={() => navigate(paths.meEnterpriseStepBank)}
+        >
+          上一步
+        </Button>
+        <Button size="lg" className="flex-[2]" disabled={reviewLocked} onClick={handleConfirm}>
+          确认金额并验证
+        </Button>
+      </div>
+    )
 
   return (
     <>
@@ -114,6 +124,22 @@ export function EnterpriseStepBankVerifyPage() {
             {MAX_AMOUNT.toFixed(2)}），请查收银行流水后输入实际收到金额完成验证。
           </p>
         </InlineNotice>
+
+        {reviewState === 'waiting' && (
+          <InlineNotice tone="warning">
+            <p className="text-caption">打款尚未到账，请 1–2 个工作日后再查询银行流水。</p>
+          </InlineNotice>
+        )}
+        {reviewState === 'mismatch' && (
+          <InlineNotice tone="danger">
+            <p className="text-caption">输入金额与打款金额不一致，请核对银行流水后重新输入。</p>
+          </InlineNotice>
+        )}
+        {reviewState === 'verified' && (
+          <InlineNotice tone="success">
+            <p className="text-caption">对公账户已验证通过，可继续完成企业认证。</p>
+          </InlineNotice>
+        )}
 
         <Card padding="lg" className="space-y-3">
           <p className="text-card-title text-foreground flex items-center gap-1">

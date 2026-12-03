@@ -1,13 +1,13 @@
 import { STORAGE_KEYS } from './keys'
 import { readSession, writeSession } from './storage'
-import { enterpriseDemoData, individualDemoData, newUserTitles } from './demoAccounts'
+import { enterpriseDemoData, individualDemoData } from './demoAccounts'
 
 /**
  * 三账号数据播种。
  *
- * - individual：个人演示账号 A，已实名 + 6 种销售订单 + 3 种开票状态 + 持仓流水；
- * - enterprise：企业演示账号 B，已认证 + 企业订单/核销记录 + 3 种开票状态 + 持仓流水；
- * - new：登录用户 C，空白数据（仅一条个人抬头），用于走真实流程。
+ * - individual：个人演示账号 A，已实名 + 5 种销售订单状态 + 4 种售后状态 + 开票记录 + 持仓流水；
+ * - enterprise：企业演示账号 B，已认证 + 企业订单/核销记录 + 开票记录 + 持仓流水；
+ * - new：登录用户 C，空白数据，用于走真实流程。
  *
  * 数据按账号分区，已初始化的账号保留各自改动；SEED_VERSION 升级时刷新演示账号样例。
  */
@@ -20,7 +20,7 @@ const WALLET_BY_KIND: Record<AccountSeedKind, number> = {
 }
 
 /** 样例数据版本：升级后强制刷新 A/B，避免老数据挡住新样例 */
-const SEED_VERSION = 2
+const SEED_VERSION = 6
 const SEED_VERSION_KEY = 'gold-recycling.seed-version'
 
 function readSeedVersion(): number {
@@ -55,16 +55,16 @@ export function seedAccountIfEmpty(kind: AccountSeedKind) {
     writeSession(STORAGE_KEYS.ENTERPRISE_ORDERS, data.enterpriseOrders)
     writeSession(STORAGE_KEYS.ENTERPRISE_PICKUP_RECORDS, data.pickupRecords)
     writeSession(STORAGE_KEYS.INVOICES, data.invoices)
+    writeSession(STORAGE_KEYS.AFTER_SALES, data.afterSales)
     writeSession(STORAGE_KEYS.HOLDINGS_LOTS, data.holdingLots)
     writeSession(STORAGE_KEYS.HOLDINGS_LEDGER, data.holdingLedger)
-    // A 的抬头沿用默认种子（个人默认 + 企业专票/普票）
   } else if (kind === 'enterprise') {
     const data = enterpriseDemoData()
     writeSession(STORAGE_KEYS.SALES_ORDERS, data.salesOrders)
     writeSession(STORAGE_KEYS.ENTERPRISE_ORDERS, data.enterpriseOrders)
     writeSession(STORAGE_KEYS.ENTERPRISE_PICKUP_RECORDS, data.pickupRecords)
     writeSession(STORAGE_KEYS.INVOICES, data.invoices)
-    writeSession(STORAGE_KEYS.INVOICE_TITLES, data.titles)
+    writeSession(STORAGE_KEYS.AFTER_SALES, data.afterSales)
     writeSession(STORAGE_KEYS.HOLDINGS_LOTS, data.holdingLots)
     writeSession(STORAGE_KEYS.HOLDINGS_LEDGER, data.holdingLedger)
   } else {
@@ -72,7 +72,7 @@ export function seedAccountIfEmpty(kind: AccountSeedKind) {
     writeSession(STORAGE_KEYS.ENTERPRISE_ORDERS, [])
     writeSession(STORAGE_KEYS.ENTERPRISE_PICKUP_RECORDS, [])
     writeSession(STORAGE_KEYS.INVOICES, [])
-    writeSession(STORAGE_KEYS.INVOICE_TITLES, newUserTitles())
+    writeSession(STORAGE_KEYS.AFTER_SALES, [])
     writeSession(STORAGE_KEYS.HOLDINGS_LOTS, [])
     writeSession(STORAGE_KEYS.HOLDINGS_LEDGER, [])
   }

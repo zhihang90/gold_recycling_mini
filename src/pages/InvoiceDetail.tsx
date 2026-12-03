@@ -66,14 +66,6 @@ export function InvoiceDetailPage() {
       invoiceNo:
         nextStatus === 'issuing' ? undefined : (storedInvoice.invoiceNo ?? '26442000000000000001'),
       issuedAt: nextStatus === 'issuing' ? undefined : (storedInvoice.issuedAt ?? storedInvoice.appliedAt),
-      redReason:
-        nextStatus === 'red-flushed'
-          ? (storedInvoice.redReason ?? '购买方信息填写错误')
-          : storedInvoice.redReason,
-      redAt:
-        nextStatus === 'red-flushed'
-          ? (storedInvoice.redAt ?? storedInvoice.appliedAt)
-          : storedInvoice.redAt,
     }
   }, [storedInvoice, reviewStatus])
 
@@ -98,7 +90,6 @@ export function InvoiceDetailPage() {
 
   const issuing = invoice.status === 'issuing'
   const issued = invoice.status === 'issued'
-  const redFlushed = invoice.status === 'red-flushed'
   const taxNo = invoice.titleSnapshot.taxNo
 
   const downloadInvoice = () => {
@@ -106,19 +97,16 @@ export function InvoiceDetailPage() {
     link.href = images.invoiceSample
     link.download = '电子发票.jpg'
     link.click()
+    setToast('已下载')
   }
 
   const footer = issued ? (
     <div className="grid grid-cols-2 gap-3">
       <Button onClick={downloadInvoice}>下载发票</Button>
-      <Button variant="secondary" onClick={() => setToast(`发票已发送至 ${invoice.email}`)}>
+      <Button variant="secondary" onClick={() => setToast(`已发送至 ${invoice.email}`)}>
         发送至邮箱
       </Button>
     </div>
-  ) : redFlushed ? (
-    <Button size="lg" block disabled>
-      已红冲，不支持换开
-    </Button>
   ) : (
     <Button size="lg" block disabled>
       开票中，预计 T+1 开具
@@ -177,17 +165,6 @@ export function InvoiceDetailPage() {
           />
         </Card>
 
-        {redFlushed ? (
-          <Card padding="md">
-            <h2 className="pb-1 text-card-title text-foreground">红冲信息</h2>
-            <KeyValueRow label="红冲原因" value={invoice.redReason ?? '购买方信息填写错误'} />
-            <KeyValueRow
-              label="红冲时间"
-              value={invoice.redAt ? formatDateTime(invoice.redAt) : '—'}
-            />
-          </Card>
-        ) : null}
-
         <Card padding="sm" className="space-y-2">
           <p className="px-1 text-caption text-subtle-foreground">票面预览</p>
           <MediaVisual
@@ -198,11 +175,6 @@ export function InvoiceDetailPage() {
           />
         </Card>
 
-        {redFlushed ? (
-          <p className="px-1 text-caption leading-relaxed text-subtle-foreground">
-            原发票已红冲作废，不支持线上换开。
-          </p>
-        ) : null}
       </DetailPage>
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />

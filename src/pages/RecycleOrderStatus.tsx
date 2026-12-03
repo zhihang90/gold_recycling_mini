@@ -554,7 +554,7 @@ export function RecycleOrderStatusPage() {
           }
         : prev,
     )
-    setToast('已确认报价，款项将尽快到账')
+    setToast('已确认')
   }
 
   /** 操作标识 → 按钮文案、样式与行为；状态配置只引用标识 */
@@ -569,7 +569,7 @@ export function RecycleOrderStatusPage() {
     },
     changePickup: {
       label: '修改取件时间',
-      onClick: () => setToast('取件时间已修改，快递员将按新时间上门'),
+      onClick: () => setToast('已修改'),
     },
     reject: {
       label: '不接受报价',
@@ -760,7 +760,7 @@ export function RecycleOrderStatusPage() {
         tone="danger"
         onConfirm={() => {
           setCancelOpen(false)
-          setToast('已提交取消申请，客服将与您联系')
+          setToast('已提交')
         }}
         onClose={() => setCancelOpen(false)}
       />
@@ -774,7 +774,7 @@ export function RecycleOrderStatusPage() {
         tone="danger"
         onConfirm={() => {
           setRejectOpen(false)
-          setToast('已提交退回申请，客服将与您确认退回方式')
+          setToast('已提交')
         }}
         onClose={() => setRejectOpen(false)}
       />

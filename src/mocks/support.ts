@@ -99,7 +99,7 @@ export const SUPPORT_FAQS: SupportFaq[] = [
     id: 'buy-cancel',
     category: 'buy',
     question: '如何取消订单？',
-    answer: '待付款订单可直接在订单详情取消；已付款未发货的订单请联系客服拦截，退款将原路退回。',
+    answer: '待支付订单可直接在订单详情取消；已付款未发货的订单请联系客服拦截，退款将原路退回。',
     keywords: ['取消订单', '不想要了', '取消购买'],
   },
   {
@@ -122,8 +122,8 @@ export const SUPPORT_FAQS: SupportFaq[] = [
     category: 'payment',
     question: '发票怎么开具？',
     answer:
-      '订单完成后可在订单详情申请开票，支持电子普通发票；增值税专用发票请联系人工客服提交开票资料。',
-    keywords: ['发票', '开票', '抬头', '专票'],
+      '订单完成后可在订单详情申请开票，目前仅支持电子普通发票，购买方信息按账户实名信息自动带出。',
+    keywords: ['发票', '开票', '电子发票'],
     hot: true,
   },
   {
@@ -163,17 +163,17 @@ export const SUPPORT_FAQS: SupportFaq[] = [
     category: 'afterSale',
     question: '售后申请后多久处理？',
     answer:
-      '售后申请提交后 1 个工作日内受理，处理进度会通过消息中心同步；涉及检测或物流核实的，处理时间会适当延长。',
+      '售后申请提交后 1~3 个工作日内完成审核，处理进度会通过消息中心同步；涉及检测或物流核实的，处理时间会适当延长。',
     keywords: ['售后处理', '售后多久', '多久回复'],
   },
 ]
 
 /** 会话角色：智能客服 / 用户 / 人工客服 / 系统提示 */
-export type SupportRole = 'bot' | 'user' | 'agent' | 'system'
+type SupportRole = 'bot' | 'user' | 'agent' | 'system'
 
-export type SupportStage = 'bot' | 'queue' | 'agent' | 'closed'
+type SupportStage = 'bot' | 'queue' | 'agent' | 'closed'
 
-export type SupportServedBy = 'bot' | 'agent'
+type SupportServedBy = 'bot' | 'agent'
 
 export interface SupportOrderRef {
   kind: 'sales' | 'recycle'
@@ -195,7 +195,7 @@ export interface SupportMessage {
   time: string
 }
 
-export interface SupportRating {
+interface SupportRating {
   score: number
   tags: string[]
   comment: string
@@ -372,7 +372,7 @@ export function agentReply(text: string, session: SupportSession): string {
     return '退款会原路退回，审核通过后 1–3 个工作日到账。我已为您登记，请留意消息中心的退款通知。'
   }
   if (/发票|开票/.test(text)) {
-    return '可以开票。麻烦提供发票抬头与税号，电子普票会在 1 个工作日内发到您的邮箱。'
+    return '可以开票。开票购买方信息将按您的实名认证信息自动带出，电子发票会在 1 个工作日内发到您的邮箱。'
   }
   if (/报价|终价|检测|克重/.test(text)) {
     return '终价以检测中心的称重与成色结果为准，确认前不会自动成交。您可以在订单详情查看检测进度。'

@@ -34,11 +34,15 @@
   var scrollEl = null
   var tocEl = null
   var docEl = null
-  var titleEl = null
   var routeEl = null
-  var selectEl = null
+  var pickerEl = null
+  var pickerBtn = null
+  var pickerValue = null
+  var pickerMenu = null
+  var countEl = null
   var prevBtn = null
   var nextBtn = null
+  var pickerOpen = false
 
   var currentId = ''
   var mode = 'docked'
@@ -94,20 +98,61 @@
     return null
   }
 
-  function buildSelect() {
+  /** 文档编号：按面板顺序两位编号，便于沟通时按「第几篇」指代 */
+  function docNo(index) {
+    var no = index + 1
+    return no < 10 ? '0' + no : String(no)
+  }
+
+  function buildPicker() {
     var html = ''
     var group = null
     for (var i = 0; i < data.modules.length; i += 1) {
       var module = data.modules[i]
       if (module.group !== group) {
-        if (group !== null) html += '</optgroup>'
-        html += '<optgroup label="' + escapeHtml(module.group) + '">'
+        html += '<p class="sp-picker-group">' + escapeHtml(module.group) + '</p>'
         group = module.group
       }
-      html += '<option value="' + escapeHtml(module.id) + '">' + escapeHtml(module.title) + '</option>'
+      html +=
+        '<button type="button" class="sp-picker-item" role="option" aria-selected="false" data-id="' +
+        escapeHtml(module.id) +
+        '">' +
+        '<span class="sp-picker-num">' +
+        docNo(i) +
+        '</span>' +
+        '<span class="sp-picker-name">' +
+        escapeHtml(module.title) +
+        '</span>' +
+        '</button>'
     }
-    if (group !== null) html += '</optgroup>'
-    selectEl.innerHTML = html
+    pickerMenu.innerHTML = html
+  }
+
+  function setPickerOpen(value) {
+    pickerOpen = value
+    pickerBtn.setAttribute('aria-expanded', value ? 'true' : 'false')
+    pickerMenu.hidden = !value
+    if (value) {
+      var active = pickerMenu.querySelector('.sp-picker-item.is-active')
+      if (active) active.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  function syncPicker(module) {
+    pickerValue.innerHTML =
+      '<span class="sp-picker-num">' +
+      docNo(data.modules.indexOf(module)) +
+      '</span>' +
+      '<span class="sp-picker-name">' +
+      escapeHtml(module.title) +
+      '</span>'
+    pickerBtn.setAttribute('title', '切换模块：' + module.title)
+    var items = pickerMenu.querySelectorAll('.sp-picker-item')
+    for (var i = 0; i < items.length; i += 1) {
+      var active = items[i].getAttribute('data-id') === module.id
+      items[i].classList.toggle('is-active', active)
+      items[i].setAttribute('aria-selected', active ? 'true' : 'false')
+    }
   }
 
   function tocHtml(module) {
@@ -147,6 +192,7 @@
     nextBtn.disabled = !next
     prevBtn.textContent = prev ? '← ' + prev.title : '← 已是第一篇'
     nextBtn.textContent = next ? next.title + ' →' : '已是最后一篇 →'
+    countEl.textContent = '第 ' + (index + 1) + ' 篇 / 共 ' + data.modules.length + ' 篇'
   }
 
   function initMermaid() {
@@ -156,15 +202,22 @@
       theme: 'neutral',
       securityLevel: 'loose',
       fontFamily: '"PingFang SC","Helvetica Neue",system-ui,sans-serif',
-      themeVariables: { fontSize: '12px' },
+      themeVariables: { fontSize: '13px' },
       flowchart: {
         useMaxWidth: true,
+        // 用 foreignObject 而非 SVG 原生 <text>：中文字宽按实际 DOM 宽度计算，菱形/圆角框不会把文字挤出边框
         htmlLabels: true,
         curve: 'basis',
-        padding: 8,
-        nodeSpacing: 20,
-        rankSpacing: 24,
-        wrappingWidth: 130,
+        padding: 14,
+        nodeSpacing: 28,
+        rankSpacing: 36,
+      },
+      stateDiagram: {
+        htmlLabels: true,
+        padding: 14,
+      },
+      sequence: {
+        htmlLabels: true,
       },
     })
     mermaidReady = true
@@ -172,12 +225,18 @@
 
   function renderMermaid(scope) {
     if (!window.mermaid) return
-    var nodes = Array.prototype.slice.call(scope.querySelectorAll('pre.mermaid'))
+    // 跳过 build-time 预渲染好的（已经有 svg 子节点 + mermaid-rendered class）
+    var nodes = Array.prototype.slice
+      .call(scope.querySelectorAll('pre.mermaid'))
+      .filter(function (n) { return !n.classList.contains('mermaid-rendered') })
     if (!nodes.length) return
     initMermaid()
     // Shadow DOM 里 Mermaid 的标签测量找不到 document 节点，先在 light DOM 渲染再移入面板
     mermaidQueue = mermaidQueue
       .then(async function () {
+        // 等字体就绪，避免按回退字体测量导致文字比节点框宽
+        if (document.fonts && document.fonts.ready) await document.fonts.ready
+        var renderWidth = Math.max(360, Math.min(640, docEl.clientWidth || 360))
         for (var i = 0; i < nodes.length; i += 1) {
           var node = nodes[i]
           if (!node.isConnected) continue
@@ -186,7 +245,9 @@
           temp.className = 'mermaid sp-mermaid-temp'
           temp.textContent = source
           temp.style.cssText =
-            'position:fixed;left:-100000px;top:0;width:320px;visibility:hidden'
+            'position:fixed;left:-100000px;top:0;width:' +
+            renderWidth +
+            'px;visibility:hidden'
           document.body.appendChild(temp)
           try {
             await window.mermaid.run({ nodes: [temp] })
@@ -210,6 +271,16 @@
       })
   }
 
+  /** 当前路由对应的菜单名称；未匹配到页面时为空 */
+  function labelForPath(path) {
+    var labels = (data && data.routeLabels) || {}
+    if (labels[path]) return labels[path]
+    for (var pattern in labels) {
+      if (matchRoute(pattern, path)) return labels[pattern]
+    }
+    return ''
+  }
+
   function renderModule(id, options) {
     if (!data || !data.modules.length) return
     var module = null
@@ -222,9 +293,10 @@
     if (!module) module = data.modules[0]
 
     currentId = module.id
-    titleEl.textContent = module.title
-    routeEl.textContent = '当前页面 ' + currentPath()
-    selectEl.value = module.id
+    syncPicker(module)
+    var pageName = labelForPath(currentPath())
+    routeEl.textContent = pageName ? '当前页面 ' + pageName : ''
+    routeEl.hidden = !pageName
     tocEl.innerHTML = tocHtml(module)
     tocEl.hidden = module.toc.length === 0
     docEl.innerHTML = module.html + prdHtml(module)
@@ -239,9 +311,13 @@
   function syncFromLocation() {
     if (!data) return
     var path = currentPath()
-    if (routeEl) routeEl.textContent = '当前页面 ' + path
+    if (routeEl) {
+      var pageName = labelForPath(path)
+      routeEl.textContent = pageName ? '当前页面 ' + pageName : ''
+      routeEl.hidden = !pageName
+    }
     var matched = moduleForPath(path)
-    var fallback = globalModule()
+    var fallback = (data.modules && data.modules[0]) || globalModule()
     var target = matched || fallback
     if (target && target.id !== currentId) renderModule(target.id)
   }
@@ -418,17 +494,27 @@
       '<div class="sp-head-row">' +
       '<div class="sp-head-text">' +
       '<p class="sp-eyebrow">需求文档 · 随页面联动</p>' +
-      '<div class="sp-title"></div>' +
+      '<div class="sp-titleline">' +
+      '<div class="sp-picker">' +
+      '<button type="button" class="sp-picker-btn" aria-haspopup="listbox" aria-expanded="false">' +
+      '<span class="sp-picker-value"></span>' +
+      '<span class="sp-picker-caret" aria-hidden="true"></span>' +
+      '</button>' +
+      '<div class="sp-picker-menu" role="listbox" aria-label="模块" hidden></div>' +
+      '</div>' +
       '<p class="sp-route"></p>' +
+      '</div>' +
       '</div>' +
       '<button type="button" class="sp-collapse" data-action="collapse" aria-label="收起需求文档" title="收起">›</button>' +
       '</div>' +
       '</header>' +
-      '<div class="sp-switch"><label for="sp-module">模块</label><select id="sp-module"></select></div>' +
       '<div class="sp-scroll"><nav class="sp-toc" aria-label="本页目录"></nav><article class="sp-doc"></article></div>' +
       '<footer class="sp-foot">' +
+      '<p class="sp-count"></p>' +
+      '<div class="sp-foot-row">' +
       '<button type="button" data-action="prev"></button>' +
       '<button type="button" data-action="next"></button>' +
+      '</div>' +
       '</footer>'
 
     toggle = document.createElement('button')
@@ -448,13 +534,16 @@
     scrollEl = root.querySelector('.sp-scroll')
     tocEl = root.querySelector('.sp-toc')
     docEl = root.querySelector('.sp-doc')
-    titleEl = root.querySelector('.sp-title')
     routeEl = root.querySelector('.sp-route')
-    selectEl = root.querySelector('#sp-module')
+    pickerEl = root.querySelector('.sp-picker')
+    pickerBtn = root.querySelector('.sp-picker-btn')
+    pickerValue = root.querySelector('.sp-picker-value')
+    pickerMenu = root.querySelector('.sp-picker-menu')
+    countEl = root.querySelector('.sp-count')
     prevBtn = root.querySelector('[data-action="prev"]')
     nextBtn = root.querySelector('[data-action="next"]')
 
-    buildSelect()
+    buildPicker()
 
     panel.addEventListener('click', function (event) {
       var tocTarget = event.target.closest('.sp-toc-link')
@@ -481,8 +570,22 @@
       }
     })
 
-    selectEl.addEventListener('change', function () {
-      renderModule(selectEl.value)
+    pickerBtn.addEventListener('click', function (event) {
+      event.stopPropagation()
+      setPickerOpen(!pickerOpen)
+    })
+
+    pickerMenu.addEventListener('click', function (event) {
+      var item = event.target.closest('.sp-picker-item')
+      if (!item) return
+      renderModule(item.getAttribute('data-id'))
+      setPickerOpen(false)
+    })
+
+    document.addEventListener('click', function (event) {
+      if (!pickerOpen) return
+      var path = typeof event.composedPath === 'function' ? event.composedPath() : []
+      if (path.indexOf(pickerEl) === -1) setPickerOpen(false)
     })
 
     toggle.addEventListener('click', function () {
@@ -494,6 +597,10 @@
     })
 
     document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && pickerOpen) {
+        setPickerOpen(false)
+        return
+      }
       if (event.key === 'Escape' && open && mode === 'drawer') setOpen(false)
     })
 

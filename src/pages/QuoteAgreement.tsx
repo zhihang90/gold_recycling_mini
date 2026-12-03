@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { AGREEMENT_DOCUMENTS } from '@/content/agreements'
 import { GOLD_SOURCE_OPTIONS, saveAgreementConfirmation } from '@/mocks/agreement'
+import { useReviewState } from '@/lib/useReviewState'
 import { paths } from '@/routes/paths'
 
 /**
@@ -15,9 +16,23 @@ import { paths } from '@/routes/paths'
 export function QuoteAgreementPage() {
   const navigate = useNavigate()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const review = useReviewState('quote.agreement')
   const [readPercent, setReadPercent] = useState(0)
   const [source, setSource] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+
+  // 桌面评审：直接置为已读完 / 选择黄金来源
+  useEffect(() => {
+    if (review.values.read === 'read') setReadPercent(100)
+    else if (review.values.read === 'unread') {
+      setReadPercent(0)
+      scrollRef.current?.scrollTo({ top: 0 })
+    }
+  }, [review.values.read])
+  useEffect(() => {
+    if (review.values.source === 'selected') setSource(GOLD_SOURCE_OPTIONS[0].value)
+    else if (review.values.source === 'none') setSource('')
+  }, [review.values.source])
 
   const syncProgress = useCallback(() => {
     const element = scrollRef.current

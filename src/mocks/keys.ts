@@ -32,6 +32,10 @@ export const STORAGE_KEYS = {
   AGREEMENT_CONFIRMATION: 'gold-recycling.agreement-confirmation',
   /** 买金订单（演示 mock） */
   SALES_ORDERS: 'gold_sales_orders',
+  /** 买金支付单：一笔订单可多次支付尝试，仅一张成功 */
+  PAYMENT_ORDERS: 'gold_payment_orders',
+  /** 买金售后单：已完成订单的质量问题处理 */
+  AFTER_SALES: 'gold_after_sales',
   /** 企业购金订单（服务点自提，状态仅待提货/已提货） */
   ENTERPRISE_ORDERS: 'gold_enterprise_orders',
   /** 企业提货核销记录（门店扫码核销后写入） */
@@ -48,9 +52,7 @@ export const STORAGE_KEYS = {
   WALLET_BALANCE: 'gold-recycling.wallet-balance',
   /** 当前提现单（提交后详情页恢复） */
   WITHDRAW_ORDER: 'gold-recycling.wallet-withdraw-order',
-  /** 发票抬头列表 */
-  INVOICE_TITLES: 'gold-recycling.invoice-titles',
-  /** 发票记录（申请 / 已开 / 已红冲） */
+  /** 发票记录（申请 / 已开） */
   INVOICES: 'gold-recycling.invoices',
   /** 当前账号持仓金条 */
   HOLDINGS_LOTS: 'gold-recycling.holdings-lots',

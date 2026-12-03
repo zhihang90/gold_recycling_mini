@@ -54,7 +54,7 @@ export function EnterpriseFaceVerifyPage() {
         })
         void updated
         setStage('success')
-        setToast('认证成功')
+        setToast('已通过')
         // 自动跳转到下一个企业 KYC 步骤（PC 评审停留）
         if (!isDesktop) at(() => navigate(paths.meEnterpriseStepBank, { replace: true }), 1400)
       } catch (err) {

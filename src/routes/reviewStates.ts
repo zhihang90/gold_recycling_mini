@@ -7,7 +7,7 @@ export interface ReviewStateOption {
   path?: string
 }
 
-export interface ReviewStateSection {
+interface ReviewStateSection {
   label: string
   options: ReviewStateOption[]
 }
@@ -37,6 +37,84 @@ export interface ReviewStateGroup {
  * 其中订单详情类路由会额外登记状态组，方便原地切换。
  */
 export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
+  'buy.detail': [
+    {
+      id: 'data',
+      label: '商品数据',
+      hint: '商品已下架或链接有误时展示兜底卡片',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'missing', label: '商品不存在' },
+      ],
+    },
+  ],
+  'support.home': [
+    {
+      id: 'search',
+      label: '问答搜索',
+      hint: '无结果时展示空态；有结果时展示匹配问答',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'empty', label: '无搜索结果' },
+        { value: 'matched', label: '有搜索结果' },
+      ],
+    },
+  ],
+  'support.rate': [
+    {
+      id: 'rating',
+      label: '评价内容',
+      hint: '未评价 / 已填五星与标签',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'empty', label: '未评价' },
+        { value: 'filled', label: '已填五星' },
+      ],
+    },
+  ],
+  'me.recharge': [
+    {
+      id: 'amount',
+      label: '充值金额',
+      hint: '空值 / 非数字 / 低于下限 / 高于上限',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'empty', label: '空金额' },
+        { value: 'invalid', label: '非数字' },
+        { value: 'min', label: '低于下限' },
+        { value: 'max', label: '高于上限' },
+      ],
+    },
+  ],
+  'me.withdraw': [
+    {
+      id: 'bank',
+      label: '银行卡',
+      hint: '未绑卡时展示绑定引导',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'none', label: '未绑卡' },
+        { value: 'bound', label: '已绑卡' },
+      ],
+    },
+    {
+      id: 'amount',
+      label: '提现金额',
+      hint: '空值 / 非数字 / 超出可用余额',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'empty', label: '空金额' },
+        { value: 'invalid', label: '非数字' },
+        { value: 'insufficient', label: '超出余额' },
+      ],
+    },
+  ],
   me: [
     {
       id: 'account',
@@ -52,7 +130,7 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
     {
       id: 'verify',
       label: '认证状态',
-      hint: '影响认证标签、实名认证行文案与点击跳转、提货核销入口',
+      hint: '影响实名认证行文案（未实名 / 认证中 / 认证失败 / 已认证）与点击后的流程',
       defaultValue: 'auto',
       options: [
         { value: 'auto', label: '跟随真实' },
@@ -67,11 +145,68 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
       disabledHint: '未登录时不能设置认证状态，请先切换为已登录',
     },
   ],
+  login: [
+    {
+      id: 'fill',
+      label: '表单填写',
+      hint: '空表单 / 已填手机号；验证码默认填充 123456',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'empty', label: '空表单' },
+        { value: 'filled', label: '已填手机号' },
+      ],
+    },
+    {
+      id: 'code',
+      label: '验证码状态',
+      hint: '已发送时展示 60 秒重新获取倒计时',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'unsent', label: '未发送' },
+        { value: 'sent', label: '已发送（倒计时）' },
+      ],
+    },
+    {
+      id: 'agree',
+      label: '协议勾选',
+      hint: '未勾选时点击登录会展示协议提示',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'unchecked', label: '未勾选' },
+        { value: 'checked', label: '已勾选' },
+      ],
+    },
+    {
+      id: 'error',
+      label: '错误提示',
+      hint: '直接展示手机号 / 验证码 / 协议错误文案',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '无错误' },
+        { value: 'phone', label: '手机号错误' },
+        { value: 'code', label: '验证码错误' },
+        { value: 'agreement', label: '未勾选协议' },
+      ],
+    },
+    {
+      id: 'submit',
+      label: '提交状态',
+      hint: '登录中按钮转圈并禁用',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '可提交' },
+        { value: 'submitting', label: '登录中' },
+      ],
+    },
+  ],
   orders: [
     {
       id: 'scope',
       label: '订单类型与状态',
-      hint: '选择后同时切换订单类型与状态筛选',
+      hint: '同时切换订单类型与筛选；回收列表中「待签收/检测中/待打款」只在全部里出现',
       defaultValue: 'auto',
       options: [{ value: 'auto', label: '跟随页面' }],
       sections: [
@@ -79,11 +214,11 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
           label: '购买订单',
           options: [
             { value: 'sales:all', label: '全部' },
-            { value: 'sales:pending-payment', label: '待付款' },
+            { value: 'sales:pending-payment', label: '待支付' },
             { value: 'sales:pending-shipment', label: '待发货' },
             { value: 'sales:pending-receipt', label: '待收货' },
             { value: 'sales:completed', label: '已完成' },
-            { value: 'sales:after-sale', label: '售后中' },
+            { value: 'sales:after-sale', label: '售后' },
           ],
         },
         {
@@ -93,7 +228,7 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
             { value: 'recycle:pending-ship', label: '待寄出' },
             { value: 'recycle:pending-confirm', label: '待确认' },
             { value: 'recycle:completed', label: '已完成' },
-            { value: 'recycle:after-sale', label: '已取消' },
+            { value: 'recycle:after-sale', label: '已取消/已关闭' },
           ],
         },
       ],
@@ -205,8 +340,7 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
       hint: '点击直达对应弹层状态；关闭请点「关闭弹层」或使用弹层内的关闭按钮',
       defaultValue: 'auto',
       options: [
-        { value: 'auto', label: '关闭弹层' },
-        { value: 'closed', label: '关闭弹层（直达）', path: '/quote' },
+        { value: 'closed', label: '关闭弹层', path: '/quote' },
         ...SHEET_STATES.map((s) => ({
           value: s.id,
           label: `${s.section} · ${s.label}`,
@@ -238,12 +372,34 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
         { value: 'no', label: '未勾选' },
       ],
     },
+    {
+      id: 'wallet',
+      label: '钱包支付',
+      hint: '余额充足时钱包支付可选；余额不足时置灰并提示可用余额',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'sufficient', label: '余额充足（可选）' },
+        { value: 'insufficient', label: '余额不足（置灰）' },
+      ],
+    },
+    {
+      id: 'payPassword',
+      label: '支付密码',
+      hint: '未设置：提交时弹设置引导；已设置：直接弹出密码面板，123456 支付成功，输入 000000 演示密码错误（连续 3 次锁定），其余 6 位通过',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'unset', label: '未设置（引导弹窗）' },
+        { value: 'set', label: '已设置（密码面板）' },
+      ],
+    },
   ],
   'support.chat': [
     {
       id: 'stage',
       label: '会话阶段',
-      hint: '影响顶部状态、输入区与转人工入口',
+      hint: '智能客服 / 排队中 / 人工客服；会话结束后进入评价页，不在此处切换',
       defaultValue: 'auto',
       options: [
         { value: 'auto', label: '跟随真实' },
@@ -292,12 +448,13 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
     {
       id: 'subscription',
       label: '订阅状态',
-      hint: '切换订阅卡文案与按钮（订阅提醒 / 已订阅）',
+      hint: '未订阅展示订阅入口；已订阅展示提醒卡；已触发展示触发记录与再次订阅入口',
       defaultValue: 'auto',
       options: [
         { value: 'auto', label: '跟随真实' },
         { value: 'none', label: '未订阅' },
         { value: 'subscribed', label: '已订阅' },
+        { value: 'triggered', label: '已触发' },
       ],
       /** 订阅要求已登录且已实名，否则属于矛盾状态 */
       disabledWhen: { account: ['guest'], verify: ['none'] },
@@ -315,15 +472,30 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
       ],
     },
   ],
+  'orders.buy.afterSaleDetail': [
+    {
+      id: 'status',
+      label: '售后状态',
+      hint: '切换售后单阶段，查看步骤条与处理结果',
+      defaultValue: 'auto',
+      options: [
+        { value: 'auto', label: '跟随真实' },
+        { value: 'pending-review', label: '待审核' },
+        { value: 'processing', label: '处理中' },
+        { value: 'completed', label: '已完成' },
+        { value: 'cancelled', label: '已撤销' },
+      ],
+    },
+  ],
   'orders.detail': [
     {
       id: 'status',
       label: '订单状态',
-      hint: '影响状态头、物流卡与底部操作',
+      hint: '影响状态头、物流卡与底部操作；「售后中」切到带进行中售后的订单',
       defaultValue: 'auto',
       options: [
         { value: 'auto', label: '跟随真实' },
-        { value: 'pending-payment', label: '待付款' },
+        { value: 'pending-payment', label: '待支付' },
         { value: 'pending-shipment', label: '待发货' },
         { value: 'pending-receipt', label: '待收货' },
         { value: 'completed', label: '已完成' },
@@ -435,7 +607,7 @@ REVIEW_STATES['me.profile'] = [
   {
     id: 'auth',
     label: '认证状态',
-    hint: '切换实名认证行文案与点击跳转：详情 / 进行中流程 / 类型选择',
+    hint: '切换实名/企业认证行文案与点击跳转：详情 / 进行中流程 / 类型选择',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
@@ -446,6 +618,53 @@ REVIEW_STATES['me.profile'] = [
       { value: 'enterprise-draft', label: '企业认证未提交' },
       { value: 'enterprise-rejected', label: '企业认证已驳回' },
       { value: 'enterprise-passed', label: '企业已认证' },
+    ],
+  },
+  {
+    id: 'payPassword',
+    label: '支付密码',
+    hint: '影响支付密码行文案（未设置 / 修改密码）与点击后的流程',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'unset', label: '未设置' },
+      { value: 'set', label: '已设置（修改密码）' },
+    ],
+  },
+]
+
+/** 支付密码设置页：认证、设置/修改模式与完成结果 */
+REVIEW_STATES['me.payPassword'] = [
+  {
+    id: 'auth',
+    label: '认证状态',
+    hint: '未实名时展示「需先完成实名认证」拦截卡',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'verified', label: '已实名' },
+      { value: 'unverified', label: '未实名' },
+    ],
+  },
+  {
+    id: 'mode',
+    label: '密码模式',
+    hint: '设置：两次输入新密码；修改：标题为修改支付密码（已通过人脸）',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'set', label: '设置支付密码' },
+      { value: 'change', label: '修改支付密码' },
+    ],
+  },
+  {
+    id: 'result',
+    label: '页面结果',
+    hint: '直接查看设置成功 / 修改成功的完成页',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '进行中' },
+      { value: 'done', label: '已完成' },
     ],
   },
 ]
@@ -478,35 +697,49 @@ REVIEW_STATES['me.pickupVerify'] = [
   },
 ]
 
-/** 企业订单列表：仅待提货 / 已提货两种状态 */
+/** 企业订单列表：订单状态筛选与空态 */
 REVIEW_STATES['orders.enterprise'] = [
   {
     id: 'filter',
     label: '订单状态',
-    hint: '切换列表筛选项',
+    hint: '全部 / 待支付 / 待提货 / 已提货 / 已取消',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '全部' },
+      { value: 'pending-payment', label: '待支付' },
       { value: 'pending-pickup', label: '待提货' },
       { value: 'picked-up', label: '已提货' },
+      { value: 'cancelled', label: '已取消' },
+    ],
+  },
+  {
+    id: 'data',
+    label: '数据状态',
+    hint: '空态展示「暂无企业订单」',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'empty', label: '空态' },
     ],
   },
 ]
 
-/** 企业订单详情：提货状态与订单不存在兜底 */
+/** 企业订单详情：订单状态与订单不存在兜底 */
 REVIEW_STATES['orders.enterprise.detail'] = [
   {
     id: 'status',
-    label: '提货状态',
-    hint: '切换待提货（动态二维码）/ 已提货（核销信息）',
+    label: '订单状态',
+    hint: '切换待支付 / 待提货（动态二维码）/ 已提货（核销信息）/ 已取消',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
+      { value: 'pending-payment', label: '待支付' },
       { value: 'pending-pickup', label: '待提货' },
       { value: 'picked-up', label: '已提货' },
+      { value: 'cancelled', label: '已取消' },
     ],
     disabledWhen: { data: ['missing'] },
-    disabledHint: '订单不存在时没有可切换的提货状态',
+    disabledHint: '订单不存在时没有可切换的订单状态',
   },
   {
     id: 'data',
@@ -520,7 +753,7 @@ REVIEW_STATES['orders.enterprise.detail'] = [
   },
 ]
 
-/** 企业确认订单：钱包余额充足 / 不足（演示下单拦截） */
+/** 企业确认订单：钱包余额、协议勾选与支付密码 */
 REVIEW_STATES['buy.enterprise.checkout'] = [
   {
     id: 'balance',
@@ -533,20 +766,80 @@ REVIEW_STATES['buy.enterprise.checkout'] = [
       { value: 'insufficient', label: '余额不足' },
     ],
   },
+  {
+    id: 'agree',
+    label: '协议勾选',
+    hint: '已勾选时可直接点击确认付款，无需先进协议页',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'yes', label: '已勾选' },
+      { value: 'no', label: '未勾选' },
+    ],
+  },
+  {
+    id: 'payPassword',
+    label: '支付密码',
+    hint: '未设置：确认付款时弹设置引导；已设置：直接弹出密码面板，123456 支付成功，输入 000000 演示密码错误（连续 3 次锁定），其余 6 位通过',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'unset', label: '未设置（引导弹窗）' },
+      { value: 'set', label: '已设置（密码面板）' },
+    ],
+  },
+]
+
+/** 申请售后：订单不存在 / 已有进行中售后 / 超期不可申请 / 正常表单 */
+REVIEW_STATES['orders.buy.afterSaleApply'] = [
+  {
+    id: 'state',
+    label: '申请分支',
+    hint: '不构造订单即可评审四种申请分支；正常表单使用一笔已完成演示订单',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'form', label: '可申请（正常表单）' },
+      { value: 'missing', label: '订单不存在' },
+      { value: 'active', label: '已有进行中售后' },
+      { value: 'expired', label: '超期不可申请' },
+    ],
+  },
 ]
 
 /** 发票管理：状态筛选与空态 */
 REVIEW_STATES['me.invoices'] = [
   {
+    id: 'tab',
+    label: '页面 Tab',
+    hint: '可开票订单 / 开票记录',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随页面' },
+      { value: 'orders', label: '可开票订单' },
+      { value: 'records', label: '开票记录' },
+    ],
+  },
+  {
+    id: 'account',
+    label: '登录状态',
+    hint: '未登录时展示登录引导与空态',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'guest', label: '未登录' },
+      { value: 'member', label: '已登录' },
+    ],
+  },
+  {
     id: 'filter',
     label: '发票状态',
-    hint: '切换列表筛选：开票中 / 已开票 / 已红冲',
+    hint: '切换开票记录筛选：开票中 / 已开票',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '全部' },
       { value: 'issuing', label: '开票中' },
       { value: 'issued', label: '已开票' },
-      { value: 'red-flushed', label: '已红冲' },
     ],
   },
   {
@@ -561,56 +854,46 @@ REVIEW_STATES['me.invoices'] = [
   },
 ]
 
-/** 申请开票：抬头缺失与专票不可用的拦截态 */
+/** 申请开票：登录、订单、实名与已开票拦截态 */
 REVIEW_STATES['me.invoices.apply'] = [
   {
-    id: 'titles',
-    label: '发票抬头',
-    hint: '无抬头时引导先去添加抬头',
+    id: 'account',
+    label: '登录状态',
+    hint: '未登录时展示登录引导页',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
-      { value: 'empty', label: '无抬头' },
+      { value: 'guest', label: '未登录' },
+      { value: 'member', label: '已登录' },
     ],
   },
   {
     id: 'state',
-    label: '订单开票状态',
-    hint: '该订单已开具发票或正在开票时展示拦截页，不再重复申请',
+    label: '申请分支',
+    hint: '订单不存在 / 未实名 / 开票中 / 已开票 / 正常申请',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
-      { value: 'blocked', label: '已开票 / 开票中' },
+      { value: 'ready', label: '可申请' },
+      { value: 'missing', label: '订单不存在' },
+      { value: 'unverified', label: '未完成实名' },
+      { value: 'issuing', label: '开票中' },
+      { value: 'issued', label: '已开票' },
     ],
   },
 ]
 
-/** 发票抬头管理：空态 */
-REVIEW_STATES['me.invoices.titles'] = [
-  {
-    id: 'data',
-    label: '数据状态',
-    hint: '空态展示新增抬头引导',
-    defaultValue: 'auto',
-    options: [
-      { value: 'auto', label: '跟随真实' },
-      { value: 'empty', label: '空态' },
-    ],
-  },
-]
-
-/** 发票详情：开票中 / 已开票 / 已红冲三态 */
+/** 发票详情：开票中 / 已开票两态 */
 REVIEW_STATES['me.invoices.detail'] = [
   {
     id: 'status',
     label: '开票状态',
-    hint: '覆盖票面状态与底部操作区：开票中禁用、已开票可下载、已红冲不可换开',
+    hint: '覆盖票面状态与底部操作区：开票中禁用、已开票可下载',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
       { value: 'issuing', label: '开票中' },
       { value: 'issued', label: '已开票' },
-      { value: 'red-flushed', label: '已红冲' },
     ],
   },
 ]
@@ -643,10 +926,141 @@ REVIEW_STATES['me.wallet'] = [
   },
 ]
 
+/** 充值详情：6 种充值状态，评审态下不自动到账 */
+REVIEW_STATES['me.recharge.detail'] = [
+  {
+    id: 'status',
+    label: '充值状态',
+    hint: '覆盖待转账 / 到账确认中 / 延迟未到账 / 成功 / 失败 / 已关闭；评审态下不会自动流转',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随单据' },
+      { value: 'waiting', label: '待转账' },
+      { value: 'detecting', label: '到账确认中' },
+      { value: 'delayed', label: '延迟未到账' },
+      { value: 'success', label: '交易成功' },
+      { value: 'failed', label: '交易失败' },
+      { value: 'closed', label: '已关闭' },
+    ],
+  },
+]
+
+/** 提现详情：3 种提现状态，评审态下不自动完成 */
+REVIEW_STATES['me.withdraw.detail'] = [
+  {
+    id: 'status',
+    label: '提现状态',
+    hint: '覆盖处理中 / 成功 / 失败；评审态下不会自动到账',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随单据' },
+      { value: 'processing', label: '处理中' },
+      { value: 'success', label: '交易成功' },
+      { value: 'failed', label: '交易失败' },
+    ],
+  },
+]
+
+/** 回收须知阅读：完成态与黄金来源 */
+REVIEW_STATES['quote.agreement'] = [
+  {
+    id: 'read',
+    label: '阅读进度',
+    hint: '已读完时直接解锁确认按钮，无需手动滚动',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实滚动' },
+      { value: 'unread', label: '未读完' },
+      { value: 'read', label: '已读完' },
+    ],
+  },
+  {
+    id: 'source',
+    label: '黄金来源',
+    hint: '未选择时确认会提示选择来源',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'none', label: '未选择' },
+      { value: 'selected', label: '已选择' },
+    ],
+  },
+]
+
+/** 企业协议阅读：完成态 */
+REVIEW_STATES['buy.enterprise.agreement'] = [
+  {
+    id: 'read',
+    label: '阅读进度',
+    hint: '已读完时直接解锁确认按钮，无需手动滚动',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实滚动' },
+      { value: 'unread', label: '未读完' },
+      { value: 'read', label: '已读完' },
+    ],
+  },
+]
+
+/** 个人实名详情：认证状态 */
+REVIEW_STATES['me.auth.detail'] = [
+  {
+    id: 'status',
+    label: '认证状态',
+    hint: '已认证 / 审核中 / 已驳回；驳回态展示原因与重新认证提示',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'passed', label: '已认证' },
+      { value: 'reviewing', label: '审核中' },
+      { value: 'rejected', label: '已驳回' },
+    ],
+  },
+]
+
+/** 企业认证详情：认证状态 */
+REVIEW_STATES['me.enterprise.detail'] = [
+  {
+    id: 'status',
+    label: '认证状态',
+    hint: '未提交 / 待审核 / 审核中 / 人工审核 / 已驳回 / 已认证',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'unstarted', label: '未提交' },
+      { value: 'pending', label: '待审核' },
+      { value: 'reviewing', label: '审核中' },
+      { value: 'manual', label: '人工审核' },
+      { value: 'rejected', label: '已驳回' },
+      { value: 'passed', label: '已认证' },
+    ],
+  },
+]
+
+/** 对公打款验证：打款状态 */
+REVIEW_STATES['me.enterprise.bankVerify'] = [
+  {
+    id: 'state',
+    label: '打款状态',
+    hint: '待打款 / 款项未到账 / 金额不符 / 已认证；评审态下不自动提交',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '待打款（表单）' },
+      { value: 'waiting', label: '款项未到账' },
+      { value: 'mismatch', label: '金额不符' },
+      { value: 'verified', label: '已认证' },
+    ],
+  },
+]
+
 /** 企业「我的」沿用个人「我的」的评审状态，但不提供「个人已实名」选项 */
 REVIEW_STATES['me.enterpriseHome'] = (REVIEW_STATES['me'] ?? []).map((group) =>
   group.id === 'verify'
-    ? { ...group, options: group.options.filter((option) => option.value !== 'personal') }
+    ? {
+        ...group,
+        hint: '影响企业认证行文案与企业 KYC 入口：未认证 / 认证中 / 已驳回 / 已认证',
+        options: group.options.filter((option) => option.value !== 'personal'),
+      }
     : group,
 )
 

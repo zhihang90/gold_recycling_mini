@@ -3,7 +3,7 @@ import { images } from '@/assets/images'
 import { salePriceOf } from './pricing'
 
 /** 投资金条按克重分为五档，每档一个商品，不存在多规格选择。 */
-export const GOLD_WEIGHTS = [5, 10, 20, 50, 100] as const
+const GOLD_WEIGHTS = [5, 10, 20, 50, 100] as const
 export type GoldWeight = (typeof GOLD_WEIGHTS)[number]
 
 export interface GoldProduct {

@@ -105,13 +105,15 @@ export function getCompletedIndices(data: EnterpriseKyc): number[] {
 /**
  * 共享 hook：管理企业 KYC 草稿的读写、保存、提交
  * @param options.seedMock 步骤页直接进入时用 mock 补齐空白区块，便于免填表预览；保存后才会写入草稿
+ * @param options.forceEmpty 资料待识别演示路由使用：以空草稿初始化，不读取已保存的草稿
  */
-export function useEnterpriseKyc(options?: { seedMock?: boolean }) {
+export function useEnterpriseKyc(options?: { seedMock?: boolean; forceEmpty?: boolean }) {
   const member = readMember()
   const enterpriseStatus = getEnterpriseAuthStatus(member)
   const storedStatus =
     enterpriseStatus === 'unstarted' || enterpriseStatus === 'draft' ? null : enterpriseStatus
   const [draft, setDraft] = useState<EnterpriseKyc>(() => {
+    if (options?.forceEmpty) return emptyEnterpriseKyc()
     const stored = readEnterpriseKyc()
     return options?.seedMock ? withEnterpriseMock(stored) : (stored ?? emptyEnterpriseKyc())
   })

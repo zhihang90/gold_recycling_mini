@@ -24,6 +24,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { images } from '@/assets/images'
 
 import { useLiveGoldPrice } from '@/hooks/useLiveGoldPrice'
+import { useReviewState } from '@/lib/useReviewState'
 import { addToCart, cartCount, subscribeCart } from '@/mocks/cart'
 import { writeCheckout } from '@/mocks/checkout'
 import { findProduct, PRODUCT_PURITY, soldOf, variantsOf } from '@/mocks/goldShop'
@@ -61,7 +62,9 @@ const DETAIL_TABS: { value: DetailTab; label: string }[] = [
 export function BuyDetailPage() {
   const { productId = '' } = useParams()
   const navigate = useNavigate()
-  const product = findProduct(productId)
+  const review = useReviewState('buy.detail')
+  const product =
+    review.values.data === 'missing' ? undefined : findProduct(productId)
 
   const [toast, setToast] = useState<string | null>(null)
   const [count, setCount] = useState(cartCount)
@@ -125,7 +128,7 @@ export function BuyDetailPage() {
             onClick={() =>
               requireLogin(() => {
                 addToCart(product.id, variant.id, 1)
-                setToast(`已加入购物车 · ${variant.label}`)
+                setToast(`已加入 · ${variant.label}`)
               })
             }
           >

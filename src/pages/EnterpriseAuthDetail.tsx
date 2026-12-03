@@ -1,12 +1,37 @@
 import { Card, DetailPage, InfoRow, PhotoTile } from '@/components'
 import { formatTime } from '@/lib/format'
+import { useReviewState } from '@/lib/useReviewState'
 import { readMember, withEnterpriseMock } from '@/mocks/member'
 
 /** 演示兜底：直接从菜单进入详情页时展示完整 mock 数据与图片 */
 const DEMO_KYC_VERIFIED_AT = new Date('2026-11-20T10:32:00').getTime()
 
+const KYC_STATUS_META = {
+  unstarted: { label: '未提交', className: 'bg-surface-2 text-muted-foreground' },
+  pending: { label: '待审核', className: 'bg-surface-2 text-muted-foreground' },
+  reviewing: { label: '审核中', className: 'bg-surface-2 text-muted-foreground' },
+  manual: { label: '人工审核', className: 'bg-surface-2 text-muted-foreground' },
+  rejected: { label: '已驳回', className: 'bg-destructive/10 text-destructive' },
+  passed: { label: '已认证', className: 'bg-primary-soft text-primary' },
+} as const
+
+const KYC_STATUS_NOTICE = {
+  unstarted: '企业资料尚未提交，完成企业认证后才可以对公购金。',
+  pending: '资料已提交，等待平台受理。',
+  reviewing: '资料审核中，预计 1–2 个工作日完成审核。',
+  manual: '资料进入人工审核，请留意客户经理来电。',
+  rejected: '企业资料未通过审核，请根据驳回原因修改后重新提交。',
+  passed: '',
+} as const
+
 /** 企业实名认证详情：只读展示企业主体、法人与对公账户信息 */
 export function EnterpriseAuthDetailPage() {
+  const review = useReviewState('me.enterprise.detail')
+  const status =
+    review.values.status === 'auto' || !review.values.status
+      ? 'passed'
+      : (review.values.status as keyof typeof KYC_STATUS_META)
+  const meta = KYC_STATUS_META[status]
   const member = readMember()
   /** 流程提交通过 → 展示表单落库数据；直接进入（菜单/未认证）→ 展示 mock 兜底 */
   const savedKyc = member?.kycStatus === 'passed' ? member.enterpriseKyc : undefined
@@ -19,16 +44,27 @@ export function EnterpriseAuthDetailPage() {
       <Card padding="md" className="space-y-1">
         <div className="flex items-center justify-between gap-3 pb-1">
           <span className="text-card-title text-foreground">认证状态</span>
-          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-caption text-primary">
-            已认证
+          <span className={`rounded-full px-2.5 py-1 text-caption ${meta.className}`}>
+            {meta.label}
           </span>
         </div>
-        <InfoRow label="认证时间" value={formatTime(verifiedAt)} />
+        <InfoRow
+          label={status === 'passed' ? '认证时间' : '提交时间'}
+          value={formatTime(verifiedAt)}
+        />
         <InfoRow label="企业名称" value={kyc.baseInfo.companyName} />
         <InfoRow label="统一社会信用代码" value={kyc.baseInfo.creditCode} />
         <InfoRow label="企业类型" value={kyc.baseInfo.companyType} />
         <InfoRow label="注册资本" value={kyc.baseInfo.capital} />
       </Card>
+
+      {KYC_STATUS_NOTICE[status] && (
+        <Card padding="md">
+          <p className="text-caption leading-relaxed text-muted-foreground">
+            {KYC_STATUS_NOTICE[status]}
+          </p>
+        </Card>
+      )}
 
       <Card padding="md" className="space-y-1">
         <h2 className="pb-1 text-card-title text-foreground">法人信息</h2>

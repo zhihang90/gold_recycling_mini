@@ -10,11 +10,15 @@ import {
   type BadgeTone,
   type TimelineItem,
 } from '@/components'
+import { useEffect, useRef, useState } from 'react'
+
 import { formatDateTime } from '@/lib/money'
 import { useDemoScene } from '@/lib/useDemoScene'
+import { useReviewState } from '@/lib/useReviewState'
 import {
   DEMO_WITHDRAW_ORDERS,
   SAMPLE_WITHDRAW_ORDER,
+  completeWithdrawOrder,
   readWithdrawOrder,
   type WithdrawStatus,
 } from '@/mocks/wallet'
@@ -23,18 +27,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 const STATUS_META: Record<WithdrawStatus, { label: string; tone: BadgeTone }> = {
   processing: { label: '处理中', tone: 'warning' },
-  reviewing: { label: '审核中', tone: 'warning' },
   success: { label: '交易成功', tone: 'success' },
   failed: { label: '交易失败', tone: 'danger' },
-  cancelled: { label: '已取消', tone: 'neutral' },
 }
 
 const DEMO_STATUS: Record<string, WithdrawStatus> = {
   processing: 'processing',
-  reviewing: 'reviewing',
   success: 'success',
   failed: 'failed',
-  cancelled: 'cancelled',
 }
 
 function timelineOf(
@@ -51,25 +51,11 @@ function timelineOf(
       { key: 'paid', title: '银行到账', time: finished, state: 'done' },
     ]
   }
-  if (status === 'reviewing') {
-    return [
-      { key: 'submit', title: '提交提现申请', time: created, state: 'done' },
-      { key: 'review', title: '人工审核', description: '预计 2 小时内完成', state: 'current' },
-      { key: 'accepted', title: '机构受理', state: 'pending' },
-      { key: 'paid', title: '银行到账', state: 'pending' },
-    ]
-  }
   if (status === 'failed') {
     return [
       { key: 'submit', title: '提交提现申请', time: created, state: 'done' },
       { key: 'accepted', title: '机构受理', state: 'done' },
       { key: 'returned', title: '银行退回', description: '资金已回到余额', time: finished, state: 'done' },
-    ]
-  }
-  if (status === 'cancelled') {
-    return [
-      { key: 'submit', title: '提交提现申请', time: created, state: 'done' },
-      { key: 'cancelled', title: '已取消', description: '未出款，金额已回到余额', time: finished, state: 'done' },
     ]
   }
   return [
@@ -84,13 +70,38 @@ function timelineOf(
 export function WithdrawDetailPage() {
   const navigate = useNavigate()
   const demo = useDemoScene()
+  const review = useReviewState('me.withdraw.detail')
+  const reviewStatus = review.values.status ?? 'auto'
   const [params] = useSearchParams()
   const orderParam = params.get('order')
-  const order =
+  const initial =
     (orderParam ? DEMO_WITHDRAW_ORDERS[orderParam] : undefined) ??
     readWithdrawOrder() ??
     SAMPLE_WITHDRAW_ORDER
-  const status = demo && DEMO_STATUS[demo] ? DEMO_STATUS[demo] : order.status
+  const [order, setOrder] = useState(initial)
+  const completedRef = useRef(false)
+
+  // 原型加速：处理中 1.5 秒后自动到账，展示真实终态；评审态下保持所选状态
+  useEffect(() => {
+    if (reviewStatus !== 'auto' || demo || order.status !== 'processing' || completedRef.current) return
+    const timer = window.setTimeout(() => {
+      completedRef.current = true
+      const next = completeWithdrawOrder(order.id)
+      if (next) setOrder(next)
+      // 无本地提现单（样例 / 直达）时只做展示态推进，避免定时器空转
+      else if (!readWithdrawOrder()) {
+        setOrder({ ...order, status: 'success', finishedAt: Date.now() })
+      }
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [demo, order.id, order.status, reviewStatus])
+
+  const status =
+    reviewStatus !== 'auto'
+      ? (reviewStatus as WithdrawStatus)
+      : demo && DEMO_STATUS[demo]
+        ? DEMO_STATUS[demo]
+        : order.status
   const meta = STATUS_META[status]
   const supportPath = `${routePath('support.chat')}?demo=chat`
   const arrived = order.arrivedAmount.toFixed(2)
@@ -118,15 +129,6 @@ export function WithdrawDetailPage() {
               重新提现
             </Button>
           </div>
-        ) : status === 'cancelled' ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" block onClick={() => navigate(supportPath)}>
-              联系客服
-            </Button>
-            <Button block onClick={() => navigate(paths.meWithdraw)}>
-              再提一笔
-            </Button>
-          </div>
         ) : (
           <Button variant="secondary" block onClick={() => navigate(supportPath)}>
             联系客服
@@ -145,28 +147,18 @@ export function WithdrawDetailPage() {
             ? `${arrived} 元已到账${order.bank}（尾号 ${order.cardTail}）`
             : status === 'failed'
               ? `${arrived} 元已回到余额，可更换银行卡重试`
-              : status === 'cancelled'
-                ? '提现已取消，金额已回到余额'
-                : status === 'reviewing'
-                  ? '人工审核中，预计 2 小时内完成'
-                  : '通常实时到账，最迟 2 小时内'}
+              : '通常实时到账，最迟 2 小时内'}
         </p>
       </Card>
 
       {status === 'processing' ? (
         <InlineNotice tone="info">
-          机构未确认前金额保持冻结；到账后自动扣减冻结并更新流水。
-        </InlineNotice>
-      ) : status === 'reviewing' ? (
-        <InlineNotice tone="info">
-          为保障资金安全，本笔提现需人工审核，预计 2 小时内完成。
+          已自动提交银行出款，金额在到账前保持冻结；到账后自动更新余额与流水。
         </InlineNotice>
       ) : status === 'failed' ? (
         <InlineNotice tone="warning">
           银行已退回，{arrived} 元已回到余额，请更换本人同名银行卡后重试。
         </InlineNotice>
-      ) : status === 'cancelled' ? (
-        <InlineNotice tone="info">提现已取消，不产生资金流水。</InlineNotice>
       ) : null}
 
       <Card padding="md">

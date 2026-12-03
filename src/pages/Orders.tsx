@@ -13,8 +13,8 @@ import {
   SegmentedTabs,
   Toast,
 } from '@/components'
-import { useEffect, useState } from 'react'
-import { ClipboardList, Store } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ClipboardList } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { addToCart } from '@/mocks/cart'
@@ -37,11 +37,19 @@ import {
   SALES_STATUS_TONE,
   readSalesOrders,
   salesCount,
+  salesTimeNow,
   salesTotal,
   writeSalesOrders,
+  type SalesFilter,
   type SalesOrder,
   type SalesStatus,
 } from '@/mocks/salesOrders'
+import {
+  closePaymentOrders,
+  createPaymentOrder,
+  finishPaymentOrder,
+} from '@/mocks/paymentOrders'
+import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
 import { cn } from '@/lib/utils'
 import { useFeatures } from '@/lib/features'
 import { useReviewState } from '@/lib/useReviewState'
@@ -50,7 +58,11 @@ import {
   ORDER_STATUS_ICON,
   ORDER_STATUS_TONE_CLASS,
 } from '@/lib/statusTone'
-import { paths, orderDetailPath, recycleOrderDetailPath } from '@/routes/paths'
+import { paths, orderDetailPath, recycleOrderDetailPath, routePath } from '@/routes/paths'
+import {
+  activeAfterSaleOf,
+  canApplyAfterSale,
+} from '@/mocks/afterSales'
 
 type OrderTab = 'sales' | 'recycle'
 
@@ -107,7 +119,7 @@ function ConfirmCountdown({ minutes }: { minutes: number }) {
 }
 
 /** 评审面板可选筛选值：仅保留两类订单共有的业务语义 */
-const REVIEW_SALES_FILTERS: readonly SalesStatus[] = [
+const REVIEW_SALES_FILTERS: readonly SalesFilter[] = [
   'pending-payment',
   'pending-shipment',
   'pending-receipt',
@@ -150,11 +162,11 @@ export function OrdersPage() {
     lastOrderTab && lastOrderTab !== tab ? lastOrderTab : null,
   )
   const indicatorTab = indicatorFrom ?? tab
-  const [salesFilter, setSalesFilter] = useState<'all' | SalesStatus>(() => {
-    if (forcedTab !== 'recycle' && REVIEW_SALES_FILTERS.includes(scopeFilter as SalesStatus)) {
-      return scopeFilter as SalesStatus
+  const [salesFilter, setSalesFilter] = useState<SalesFilter>(() => {
+    if (forcedTab !== 'recycle' && REVIEW_SALES_FILTERS.includes(scopeFilter as SalesFilter)) {
+      return scopeFilter as SalesFilter
     }
-    return (params.get('status') as SalesStatus | null) ?? 'all'
+    return (params.get('status') as SalesFilter | null) ?? 'all'
   })
   const [recycleFilter, setRecycleFilter] = useState<RecycleTab>(() => {
     if (forcedTab !== 'sales' && REVIEW_RECYCLE_FILTERS.includes(scopeFilter as RecycleTab)) {
@@ -170,9 +182,28 @@ export function OrdersPage() {
   const [payId, setPayId] = useState<string | null>(null)
   const [logistics, setLogistics] = useState<LogisticsInfo | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  /** 钱包支付订单再次支付时，先校验可用余额 */
+  const balance = useWalletBalance()
+  /** 本次支付尝试生成的支付单 */
+  const paymentIdRef = useRef<string | null>(null)
 
   const typeParam = params.get('type')
   const statusParam = params.get('status')
+
+  // 评审面板切换类型/筛选后同步页面状态（URL 变化不会重建组件）
+  useEffect(() => {
+    if (forcedTab === null) return
+    setTab(forcedTab)
+    if (forcedTab === 'sales' && REVIEW_SALES_FILTERS.includes(scopeFilter as SalesFilter)) {
+      setSalesFilter(scopeFilter as SalesFilter)
+    }
+    if (
+      forcedTab === 'recycle' &&
+      REVIEW_RECYCLE_FILTERS.includes(scopeFilter as RecycleTab)
+    ) {
+      setRecycleFilter(scopeFilter as RecycleTab)
+    }
+  }, [forcedTab, scopeFilter])
 
   // 个人中心的订单入口带参数直达：参数变化时同步业务类型与状态筛选
   useEffect(() => {
@@ -211,9 +242,11 @@ export function OrdersPage() {
     setParams({ type: next }, { replace: true })
   }
 
-  const moveOrder = (id: string, status: SalesStatus) => {
+  const moveOrder = (id: string, status: SalesStatus, patch?: Partial<SalesOrder>) => {
     setSalesOrders((prev) => {
-      const next = prev.map((order) => (order.id === id ? { ...order, status } : order))
+      const next = prev.map((order) =>
+        order.id === id ? { ...order, ...patch, status } : order,
+      )
       writeSalesOrders(next)
       return next
     })
@@ -223,7 +256,9 @@ export function OrdersPage() {
     ? []
     : salesFilter === 'all'
       ? salesOrders
-      : salesOrders.filter((order) => order.status === salesFilter)
+      : salesFilter === 'after-sale'
+        ? salesOrders.filter((order) => Boolean(activeAfterSaleOf(order.id)))
+        : salesOrders.filter((order) => order.status === salesFilter)
 
   const recycleRows = reviewEmpty
     ? []
@@ -243,9 +278,28 @@ export function OrdersPage() {
 
   const payOrder = salesOrders.find((order) => order.id === payId)
 
+  /** 立即支付：钱包订单余额不足时拦截，避免支付后扣款失败 */
+  const startPay = (order: SalesOrder) => {
+    if (order.payMethod === 'wallet' && balance.available < salesTotal(order)) {
+      setToast('钱包余额不足，请先充值后再支付')
+      return
+    }
+    // 每次发起支付生成一张支付单，取消后重试会再生成新单
+    const payment = createPaymentOrder(order.id, order.payMethod ?? 'wechat', salesTotal(order))
+    paymentIdRef.current = payment?.id ?? null
+    setPayId(order.id)
+  }
+
   /** 支付成功：更新订单状态并进入统一的支付成功页 */
   const finishPay = (order: SalesOrder) => {
-    moveOrder(order.id, 'pending-shipment')
+    // 钱包支付的订单与确认页口径一致：扣减余额并写入余额变动明细
+    if (order.payMethod === 'wallet') payWithWallet(salesTotal(order), order.id)
+    if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'success')
+    paymentIdRef.current = null
+    moveOrder(order.id, 'pending-shipment', {
+      paidAt: salesTimeNow(),
+      payDeadline: undefined,
+    })
     writeCheckoutResult({
       amount: salesTotal(order),
       count: salesCount(order),
@@ -255,11 +309,18 @@ export function OrdersPage() {
     navigate(paths.checkoutSuccess)
   }
 
-  /** 待付款超时：金价波动大，超过 1 分钟自动取消 */
+  /** 待支付超时：金价波动大，超过 1 分钟自动取消 */
   const expirePay = (id: string) => {
     const target = salesOrders.find((order) => order.id === id)
     if (!target || target.status !== 'pending-payment') return
-    moveOrder(id, 'cancelled')
+    if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'closed')
+    paymentIdRef.current = null
+    closePaymentOrders(id)
+    moveOrder(id, 'cancelled', {
+      cancelReason: 'timeout',
+      cancelledAt: salesTimeNow(),
+      payDeadline: undefined,
+    })
     setPayId((current) => (current === id ? null : current))
     setToast('支付超时，订单已取消')
   }
@@ -267,7 +328,7 @@ export function OrdersPage() {
   /** 物流弹层：复制运单号 */
   const copyTracking = async (trackingNo: string) => {
     await navigator.clipboard?.writeText(trackingNo)
-    setToast('运单号已复制')
+    setToast('已复制')
   }
 
   return (
@@ -385,17 +446,28 @@ export function OrdersPage() {
               className="cursor-pointer space-y-3 transition active:bg-surface-2"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1.5 text-caption-strong text-foreground">
-                  <Store size={14} className="text-gold-700" aria-hidden="true" />
-                  安盛华投资金
+                <span className="truncate text-caption text-subtle-foreground">
+                  {order.createdAt}
                 </span>
-                <span
-                  className={cn(
-                    'text-caption-strong',
-                    ORDER_STATUS_TONE_CLASS[SALES_STATUS_TONE[order.status]],
-                  )}
-                >
-                  {SALES_STATUS_LABEL[order.status]}
+                <span className="flex items-center gap-1.5">
+                  {activeAfterSaleOf(order.id) ? (
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-micro',
+                        ORDER_STATUS_BADGE_TONE.violet,
+                      )}
+                    >
+                      售后中
+                    </span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      'text-caption-strong',
+                      ORDER_STATUS_TONE_CLASS[SALES_STATUS_TONE[order.status]],
+                    )}
+                  >
+                    {SALES_STATUS_LABEL[order.status]}
+                  </span>
                 </span>
               </div>
 
@@ -407,10 +479,10 @@ export function OrdersPage() {
                       <MediaVisual
                         src={product.image}
                         alt={product.name}
-                        className="h-16 w-16 shrink-0 rounded-md bg-gold-50"
+                        className="h-11 w-11 shrink-0 rounded-md bg-gold-50"
                       />
                     ) : (
-                      <div className="h-16 w-16 shrink-0 rounded-md bg-gold-50" />
+                      <div className="h-11 w-11 shrink-0 rounded-md bg-gold-50" />
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-body text-foreground">
@@ -425,42 +497,44 @@ export function OrdersPage() {
                 )
               })}
 
-              <div className="flex items-end justify-between gap-3 border-t border-border-subtle pt-2.5">
-                <p className="truncate text-caption text-subtle-foreground">{order.createdAt}</p>
-                <div className="shrink-0 text-right">
-                  <p className="text-caption text-subtle-foreground">共 {salesCount(order)} 件</p>
-                  <p className="mt-0.5 text-body-strong text-gold-800">
-                    合计 ¥{salesTotal(order).toLocaleString()}
-                  </p>
-                </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="truncate text-caption text-subtle-foreground">{order.id}</p>
+                <span className="shrink-0 text-caption text-subtle-foreground">
+                  合计：<PriceText value={salesTotal(order)} size="body" />
+                </span>
               </div>
 
-              {order.status === 'pending-payment' && order.payDeadline ? (
-                <CountdownBar
-                  deadline={order.payDeadline}
-                  tone="danger"
-                  format="seconds"
-                  onEnd={() => expirePay(order.id)}
-                  text={(remaining) => (
-                    <>
-                      {'请在'}
-                      <span className="tabular">{remaining}</span>
-                      {'内完成支付，超时自动取消订单'}
-                    </>
-                  )}
-                />
-              ) : null}
-
               <div
-                className="flex flex-wrap justify-end gap-2"
+                className={cn(
+                  'flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5',
+                  order.status === 'pending-payment' && order.payDeadline ? '' : 'justify-end',
+                )}
                 onClick={(event) => event.stopPropagation()}
               >
+                {order.status === 'pending-payment' && order.payDeadline ? (
+                  <CountdownBar
+                    plain
+                    deadline={order.payDeadline}
+                    tone="danger"
+                    format="seconds"
+                    onEnd={() => expirePay(order.id)}
+                    className="mr-auto min-w-0"
+                    text={(remaining) => (
+                      <>
+                        {'请在'}
+                        <span className="tabular">{remaining}</span>
+                        {'内完成支付'}
+                      </>
+                    )}
+                  />
+                ) : null}
+
                 {order.status === 'pending-payment' ? (
                   <>
                     <Button size="sm" variant="secondary" onClick={() => setCancelId(order.id)}>
                       取消订单
                     </Button>
-                    <Button size="sm" onClick={() => setPayId(order.id)}>
+                    <Button size="sm" onClick={() => startPay(order)}>
                       立即支付
                     </Button>
                   </>
@@ -520,20 +594,37 @@ export function OrdersPage() {
                     >
                       查看物流
                     </Button>
+                    {activeAfterSaleOf(order.id) ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const record = activeAfterSaleOf(order.id)
+                          if (record)
+                            navigate(
+                              `${routePath('orders.buy.afterSaleDetail')}?id=${record.id}`,
+                            )
+                        }}
+                      >
+                        售后进度
+                      </Button>
+                    ) : canApplyAfterSale(order) ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          navigate(
+                            `${routePath('orders.buy.afterSaleApply')}?orderId=${order.id}`,
+                          )
+                        }
+                      >
+                        申请售后
+                      </Button>
+                    ) : null}
                     <Button size="sm" onClick={() => rebuy(order)}>
                       再次购买
                     </Button>
                   </>
-                ) : null}
-
-                {order.status === 'after-sale' ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setToast('售后处理中，预计 1 个工作日内反馈')}
-                  >
-                    售后进度
-                  </Button>
                 ) : null}
 
                 {order.status === 'cancelled' ? (
@@ -630,14 +721,21 @@ export function OrdersPage() {
       <ConfirmDialog
         open={cancelId !== null}
         title="取消订单"
-        description="待付款订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
+        description="待支付订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
         cancelText="再想想"
         confirmText="确认取消"
         tone="danger"
         onConfirm={() => {
-          if (cancelId) moveOrder(cancelId, 'cancelled')
+          if (cancelId) {
+            closePaymentOrders(cancelId)
+            moveOrder(cancelId, 'cancelled', {
+              cancelReason: 'user',
+              cancelledAt: salesTimeNow(),
+              payDeadline: undefined,
+            })
+          }
           setCancelId(null)
-          setToast('订单已取消')
+          setToast('已取消')
         }}
         onClose={() => setCancelId(null)}
       />
@@ -649,9 +747,11 @@ export function OrdersPage() {
         cancelText="再想想"
         confirmText="确认收货"
         onConfirm={() => {
-          if (receiptId) moveOrder(receiptId, 'completed')
+          if (receiptId) {
+            moveOrder(receiptId, 'completed', { completedAt: salesTimeNow() })
+          }
           setReceiptId(null)
-          setToast('已确认收货')
+          setToast('已收货')
         }}
         onClose={() => setReceiptId(null)}
       />
@@ -665,10 +765,17 @@ export function OrdersPage() {
 
       <PaymentPasswordSheet
         open={Boolean(payOrder)}
-        amount={payOrder ? salesTotal(payOrder) : 0}
-        onClose={() => setPayId(null)}
+        onClose={() => {
+          if (payOrder) closePaymentOrders(payOrder.id)
+          paymentIdRef.current = null
+          setPayId(null)
+        }}
         onPaid={() => {
           if (payOrder) finishPay(payOrder)
+        }}
+        deadline={payOrder?.payDeadline}
+        onExpired={() => {
+          if (payOrder) expirePay(payOrder.id)
         }}
       />
 

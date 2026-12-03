@@ -1,6 +1,6 @@
 import type { ShippingAddress } from './addressBook'
 
-export interface LogisticsGroup {
+interface LogisticsGroup {
   status: string
   entries: { text: string; time: string }[]
 }

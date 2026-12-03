@@ -4,7 +4,7 @@ import { isPhoneNumber, isIdCard } from '@/lib/validation'
 import { readSession, removeSession, writeSession } from './storage'
 
 /** 客户类型 */
-export type CustomerType = 'individual' | 'enterprise'
+type CustomerType = 'individual' | 'enterprise'
 
 /** KYC 审核状态（架构文档 §状态机） */
 export type KycStatus =
@@ -16,10 +16,9 @@ export type KycStatus =
   | 'manual' // 5 人工审核中
 
 /** 企业基本信息（含法人信息，OCR 从营业执照自动识别） */
-export interface EnterpriseBaseInfo {
+interface EnterpriseBaseInfo {
   companyName: string
   creditCode: string // 统一社会信用代码 18 位
-  licenseNo: string // 营业执照编号（三证合一已免填，保留字段兼容）
   companyType: string // 下拉选填
   capital: string // 注册资本 选填
   // 法定代表人（OCR 自动带出，可手动调整）
@@ -29,13 +28,13 @@ export interface EnterpriseBaseInfo {
 }
 
 /** 营业执照照片 */
-export interface EnterpriseLicensePhotos {
+interface EnterpriseLicensePhotos {
   front: string[] // 必填，正面
   back: string[] // 选填，反面
 }
 
 /** 法定代表人信息（保留字段，兼容旧代码；已合进 base-info 页） */
-export interface EnterpriseLegalPerson {
+interface EnterpriseLegalPerson {
   name: string
   idNo: string
   phone: string
@@ -46,7 +45,7 @@ export interface EnterpriseLegalPerson {
 }
 
 /** 对公银行账户 */
-export interface EnterpriseBankAccount {
+interface EnterpriseBankAccount {
   bankName: string // 开户行名称（含支行）
   accountNo: string // 对公账号
   /** 打款验证状态 */
@@ -164,10 +163,27 @@ export function isDemoAccount(phone: string) {
   return phone === DEMO_INDIVIDUAL_PHONE || phone === DEMO_ENTERPRISE_PHONE
 }
 
+/** 旧版本企业演示主体（安盛华）的会话数据判定，用于自动迁移到当前样例 */
+function isStaleEnterpriseDemo(member: Member) {
+  const base = member.enterpriseKyc?.baseInfo
+  return (
+    member.nickname === '安盛华采购部' ||
+    Boolean(base?.companyName?.includes('安盛华')) ||
+    base?.creditCode === '91440300MA5D8X9X8X'
+  )
+}
+
 /** 登录态只保存在当前浏览器会话，刷新保留、关闭标签页后失效 */
 export function readMember(): Member | null {
   const member = readSession<Member>(STORAGE_KEYS.MEMBER)
-  return member && isPhoneNumber(member.phone) ? member : null
+  if (!member || !isPhoneNumber(member.phone)) return null
+  // 企业演示账号的样例主体随版本更新：旧会话中的过期主体自动迁移，避免继续展示旧品牌
+  if (member.phone === DEMO_ENTERPRISE_PHONE && isStaleEnterpriseDemo(member)) {
+    const next = demoEnterpriseMember()
+    writeSession(STORAGE_KEYS.MEMBER, next)
+    return next
+  }
+  return member
 }
 export function saveMember(phone: string) {
   // 企业演示账号 B：企业认证已通过，采购主体信息完整
@@ -189,9 +205,9 @@ export function clearMember() {
   removeSession(STORAGE_KEYS.PENDING_AUTH)
 }
 
-export type EnterpriseAuthStatus = KycStatus | 'unstarted'
+type EnterpriseAuthStatus = KycStatus | 'unstarted'
 
-export type AuthIdentity = 'none' | 'individual' | 'enterprise'
+type AuthIdentity = 'none' | 'individual' | 'enterprise'
 
 export interface AuthSummary {
   identity: AuthIdentity
@@ -395,7 +411,6 @@ export function emptyEnterpriseKyc(): EnterpriseKyc {
     baseInfo: {
       companyName: '',
       creditCode: '',
-      licenseNo: '',
       companyType: '',
       capital: '',
       legalName: '',
@@ -424,9 +439,8 @@ export function emptyEnterpriseKyc(): EnterpriseKyc {
 /** 演示预填：直接进入企业认证页面时展示，避免空白表单 */
 export const MOCK_ENTERPRISE_KYC: EnterpriseKyc = {
   baseInfo: {
-    companyName: '安盛华黄金珠宝有限公司',
-    creditCode: '91440300MA5D8X9X8X',
-    licenseNo: '',
+    companyName: '周大福珠宝集团有限公司',
+    creditCode: '91440300MA5FQ8XK2P',
     companyType: '有限责任公司',
     capital: '500 万元',
     legalName: '张三',
@@ -496,7 +510,7 @@ function demoEnterpriseMember(): Member {
   return {
     phone: DEMO_ENTERPRISE_PHONE,
     loginAt: now,
-    nickname: '安盛华采购部',
+    nickname: '周大福采购部',
     customerType: 'enterprise',
     enterpriseKyc: {
       ...MOCK_ENTERPRISE_KYC,

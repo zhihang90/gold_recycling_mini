@@ -13,6 +13,7 @@ import {
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { useLiveGoldPrice } from '@/hooks/useLiveGoldPrice'
 import { addToCart } from '@/mocks/cart'
 import { writeCheckout } from '@/mocks/checkout'
 import { GOLD_PRODUCTS, SHOP_CATEGORIES, variantsOf } from '@/mocks/goldShop'
@@ -26,6 +27,8 @@ export function BuyPage() {
   const navigate = useNavigate()
   const [category, setCategory] = useState<0 | GoldWeight>(0)
   const [toast, setToast] = useState<string | null>(null)
+  /** 订阅实时金价：报价刷新时重算列表售价与工费，与顶部金价横幅保持同步 */
+  useLiveGoldPrice()
 
   const products = GOLD_PRODUCTS.filter((product) => category === 0 || product.grams === category)
 
@@ -111,7 +114,7 @@ export function BuyPage() {
                     onClick={() =>
                       requireLogin(() => {
                         addToCart(product.id, variant.id, 1)
-                        setToast(`已加入购物车 · ${product.grams}克`)
+                        setToast(`已加入 · ${product.grams}克`)
                       })
                     }
                   >

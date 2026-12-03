@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   Badge,
   Button,
@@ -10,9 +11,12 @@ import {
 } from '@/components'
 import { formatDateTime } from '@/lib/money'
 import { useDemoScene } from '@/lib/useDemoScene'
+import { useReviewState } from '@/lib/useReviewState'
 import {
   DEMO_RECHARGE_ORDERS,
   SAMPLE_RECHARGE_ORDER,
+  completeRechargeOrder,
+  creditWallet,
   maskAccountNo,
   readRechargeOrder,
   type RechargeStatus,
@@ -22,33 +26,58 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 const STATUS_META: Record<RechargeStatus, { label: string; tone: BadgeTone }> = {
   waiting: { label: '待转账', tone: 'neutral' },
-  detecting: { label: '处理中', tone: 'warning' },
-  delayed: { label: '处理中', tone: 'warning' },
-  pendingClaim: { label: '处理中', tone: 'warning' },
+  detecting: { label: '到账确认中', tone: 'warning' },
+  delayed: { label: '延迟未到账', tone: 'warning' },
   success: { label: '交易成功', tone: 'success' },
   failed: { label: '交易失败', tone: 'danger' },
   closed: { label: '已关闭', tone: 'neutral' },
 }
 
 const DEMO_STATUS: Record<string, RechargeStatus> = {
+  detecting: 'detecting',
   success: 'success',
   delayed: 'delayed',
-  pendingClaim: 'pendingClaim',
+  failed: 'failed',
 }
 
 /** 充值详情：单据信息，从充值结果或资金流水进入 */
 export function RechargeDetailPage() {
   const navigate = useNavigate()
   const demo = useDemoScene()
+  const review = useReviewState('me.recharge.detail')
+  const reviewStatus = review.values.status ?? 'auto'
   const [params] = useSearchParams()
   const orderParam = params.get('order')
-  const order =
+  const initial =
     (orderParam ? DEMO_RECHARGE_ORDERS[orderParam] : undefined) ??
     readRechargeOrder() ??
     SAMPLE_RECHARGE_ORDER
-  const status = demo && DEMO_STATUS[demo] ? DEMO_STATUS[demo] : order.status
+  const [order, setOrder] = useState(initial)
+  const creditedRef = useRef(false)
+
+  // 原型加速：检测中 8 秒后自动到账并只入账一次；评审态与延迟态不自动完成
+  useEffect(() => {
+    if (reviewStatus !== 'auto' || demo || order.status !== 'detecting') return
+    const timer = window.setTimeout(() => {
+      if (creditedRef.current) return
+      creditedRef.current = true
+      const next = completeRechargeOrder(order.id)
+      if (next) {
+        creditWallet(next.amount)
+        setOrder(next)
+      }
+    }, 8000)
+    return () => window.clearTimeout(timer)
+  }, [demo, order.id, order.status, reviewStatus])
+
+  const status =
+    reviewStatus !== 'auto'
+      ? (reviewStatus as RechargeStatus)
+      : demo && DEMO_STATUS[demo]
+        ? DEMO_STATUS[demo]
+        : order.status
   const meta = STATUS_META[status]
-  const pending = status === 'delayed' || status === 'pendingClaim'
+  const pending = status === 'delayed'
 
   return (
     <DetailPage
@@ -79,9 +108,7 @@ export function RechargeDetailPage() {
 
       {pending ? (
         <InlineNotice tone="warning">
-          {status === 'pendingClaim'
-            ? '资金已收到但暂未匹配到充值单，核对完成后自动入账；7 天未认领会原路退回。'
-            : '到账时间受银行通道影响，可稍后刷新或联系客服协助核对。'}
+          到账时间受银行通道影响，运营核实后将自动入账，无需手动操作；可稍后刷新或联系客服协助核对。
         </InlineNotice>
       ) : null}
 

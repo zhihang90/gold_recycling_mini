@@ -5,10 +5,9 @@ import { ROUTE_GROUPS, ROUTE_MANIFEST, type RouteAudience, type RouteGroup, type
 
 export { ROUTE_GROUPS }
 export type { RouteAudience }
-export type AppRouteGroup = RouteGroup
 
 /** 底部 Tab 元数据：有 tab 的路由就是一级页 */
-export interface AppTab {
+interface AppTab {
   label: string
   icon: ComponentType<TabIconProps>
   order: number
@@ -24,7 +23,7 @@ export interface AppRoute {
   label: string
   /** 页面自身标题（浏览器标题用它）；缺省回落到 label */
   pageTitle?: string
-  group: AppRouteGroup
+  group: RouteGroup
   /** 左栏二级分组；缺省时页面直接挂在分组下 */
   section?: string
   component: ComponentType

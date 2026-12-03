@@ -1,6 +1,7 @@
 import {
   Button,
   Card,
+  ConfirmDialog,
   DetailPage,
   EmptyState,
   KeyValueRow,
@@ -18,8 +19,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { images } from '@/assets/images'
 
 import { maskPhone } from '@/mocks/addressBook'
-import { ENTERPRISE_PICKUP_POINT } from '@/mocks/enterprisePickup'
+import { ENTERPRISE_PICKUP_POINT, formatPickupAppointment } from '@/mocks/enterprisePickup'
 import {
+  cancelEnterpriseOrder,
+  ENTERPRISE_CANCEL_REASON_LABEL,
   ENTERPRISE_STATUS_LABEL,
   ENTERPRISE_STATUS_TONE,
   PICKUP_VERIFIER,
@@ -44,6 +47,7 @@ export function EnterpriseOrderDetailPage() {
     orderId ? findEnterpriseOrder(orderId) : undefined,
   )
   const [toast, setToast] = useState<string | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const review = useReviewState('orders.enterprise.detail')
   const reviewStatus = review.values.status ?? 'auto'
   const missing = review.values.data === 'missing'
@@ -82,21 +86,38 @@ export function EnterpriseOrderDetailPage() {
 
   /** 评审覆盖后的最终订单：下方渲染统一读它 */
   const order = displayed
-  const picked = order.status === 'picked-up'
 
-  const footer = picked ? (
-    <Button block onClick={() => navigate(routePath('buy.enterprise'))}>
-      再次购买
-    </Button>
-  ) : (
-    <Button
-      block
-      variant="secondary"
-      onClick={() => setToast('客服将在 9:00–21:00 回复')}
-    >
-      联系客服
-    </Button>
-  )
+  const continuePay = () =>
+    navigate(`${routePath('buy.enterprise.checkout')}?grams=${order.grams}`)
+  const rebuy = () => navigate(routePath('buy.enterprise'))
+
+  /** 详情页取消待支付订单：流转到「已取消」（原因=用户取消）后刷新本页 */
+  const cancelOrder = () => {
+    cancelEnterpriseOrder(order.id, 'user')
+    setStoredOrder(findEnterpriseOrder(order.id))
+    setCancelOpen(false)
+    setToast('已取消')
+  }
+
+  const footer =
+    order.status === 'pending-payment' ? (
+      <div className="grid grid-cols-2 gap-2">
+        <Button block variant="secondary" onClick={() => setCancelOpen(true)}>
+          取消订单
+        </Button>
+        <Button block onClick={continuePay}>
+          继续支付
+        </Button>
+      </div>
+    ) : order.status === 'picked-up' || order.status === 'cancelled' ? (
+      <Button block onClick={rebuy}>
+        再次购买
+      </Button>
+    ) : (
+      <Button block variant="secondary" onClick={() => setToast('客服将在 9:00–21:00 回复')}>
+        联系客服
+      </Button>
+    )
 
   return (
     <DetailPage title="订单详情" footer={footer}>
@@ -106,15 +127,30 @@ export function EnterpriseOrderDetailPage() {
         tone={ENTERPRISE_STATUS_TONE[order.status]}
       />
 
-      {picked ? (
+      {order.status === 'picked-up' ? (
         <Card padding="md" className="space-y-1">
           <p className="text-body-strong text-foreground">提货已完成</p>
           <p className="text-caption text-subtle-foreground">
             核销人 {order.pickedUpBy ?? PICKUP_VERIFIER.name} · 核销时间 {order.pickedUpAt}
           </p>
         </Card>
+      ) : order.status === 'pending-pickup' ? (
+        <PickupQrCode orderId={order.id} seed={order.pickupCode ?? ''} />
+      ) : order.status === 'cancelled' ? (
+        <Card padding="md" className="space-y-1">
+          <p className="text-body-strong text-foreground">订单已取消</p>
+          <p className="text-caption text-subtle-foreground">
+            {ENTERPRISE_CANCEL_REASON_LABEL[order.cancelReason ?? 'user']}
+            {order.cancelledAt ? ` · 取消时间 ${order.cancelledAt}` : ''}
+          </p>
+        </Card>
       ) : (
-        <PickupQrCode orderId={order.id} seed={order.pickupCode} />
+        <Card padding="md" className="space-y-1">
+          <p className="text-body-strong text-foreground">待支付</p>
+          <p className="text-caption text-subtle-foreground">
+            已锁价 ¥{order.lockedPrice.toFixed(2)}/克，请在锁价窗口内完成钱包支付
+          </p>
+        </Card>
       )}
 
       <Card padding="md" className="space-y-3">
@@ -136,6 +172,15 @@ export function EnterpriseOrderDetailPage() {
           </div>
         </div>
         <div className="border-t border-border-subtle pt-1">
+          {order.appointmentDate && order.appointmentSlot ? (
+            <KeyValueRow
+              label="预约自提时间"
+              value={formatPickupAppointment({
+                date: order.appointmentDate,
+                slot: order.appointmentSlot,
+              })}
+            />
+          ) : null}
           {order.companyName ? <KeyValueRow label="提货单位" value={order.companyName} /> : null}
           <KeyValueRow label="提货人" value={order.contactName} />
           <KeyValueRow label="联系电话" value={maskPhone(order.contactPhone)} />
@@ -183,12 +228,34 @@ export function EnterpriseOrderDetailPage() {
         <KeyValueRow label="订单号" value={<span className="tabular">{order.id}</span>} />
         <KeyValueRow label="下单时间" value={order.createdAt} />
         <KeyValueRow label="支付方式" value="钱包支付" />
-        <KeyValueRow label="支付时间" value={order.paidAt} />
+        {order.paidAt ? <KeyValueRow label="支付时间" value={order.paidAt} /> : null}
+        {order.status === 'cancelled' ? (
+          <>
+            <KeyValueRow
+              label="取消原因"
+              value={ENTERPRISE_CANCEL_REASON_LABEL[order.cancelReason ?? 'user']}
+            />
+            {order.cancelledAt ? (
+              <KeyValueRow label="取消时间" value={order.cancelledAt} />
+            ) : null}
+          </>
+        ) : null}
         {order.pickedUpBy ? <KeyValueRow label="核销人" value={order.pickedUpBy} /> : null}
         {order.pickedUpAt ? <KeyValueRow label="核销时间" value={order.pickedUpAt} /> : null}
       </Card>
 
       <InvoiceEntryCard orderId={order.id} orderType="enterprise" orderStatus={order.status} />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="取消订单"
+        description="待支付订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
+        cancelText="再想想"
+        confirmText="确认取消"
+        tone="danger"
+        onConfirm={cancelOrder}
+        onClose={() => setCancelOpen(false)}
+      />
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />
     </DetailPage>

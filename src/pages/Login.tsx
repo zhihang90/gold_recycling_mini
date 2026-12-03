@@ -16,6 +16,7 @@ import { isDemoAccount, saveMember } from '@/mocks/member'
 import { seedAccountIfEmpty } from '@/mocks/accountSeed'
 import { writeSession } from '@/mocks/storage'
 import { STORAGE_KEYS } from '@/mocks/keys'
+import { useReviewState } from '@/lib/useReviewState'
 import { paths } from '@/routes/paths'
 
 /**
@@ -26,6 +27,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from
+  const incomingToast = (location.state as { toast?: string } | null)?.toast ?? null
+  const review = useReviewState('login')
   const [phone, setPhone] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [code, setCode] = useState('123456')
@@ -34,6 +37,7 @@ export function LoginPage() {
   const [hintVisible, setHintVisible] = useState(false)
   const [hintTick, setHintTick] = useState(0)
   const [countdown, setCountdown] = useState(0)
+  const [toast, setToast] = useState<string | null>(incomingToast)
   /** 登录中：按钮转圈并禁用，避免重复提交 */
   const [submitting, setSubmitting] = useState(false)
 
@@ -43,6 +47,26 @@ export function LoginPage() {
     return () => clearTimeout(timer)
   }, [countdown])
 
+  // 桌面评审态：直接构造空表单 / 已填 / 倒计时 / 协议 / 错误 / 提交中
+  useEffect(() => {
+    if (review.values.fill === 'filled') setPhone('13800138000')
+    else if (review.values.fill === 'empty') setPhone('')
+    if (review.values.code === 'sent') setCountdown(60)
+    else if (review.values.code === 'unsent') setCountdown(0)
+    if (review.values.agree === 'checked') setAgreed(true)
+    else if (review.values.agree === 'unchecked') setAgreed(false)
+    setPhoneError(review.values.error === 'phone' ? '请输入正确的 11 位手机号' : '')
+    setCodeError(review.values.error === 'code' ? '请输入 6 位验证码' : '')
+    setHintVisible(review.values.error === 'agreement')
+    setSubmitting(review.values.submit === 'submitting')
+  }, [
+    review.values.fill,
+    review.values.code,
+    review.values.agree,
+    review.values.error,
+    review.values.submit,
+  ])
+
   const handleSendCode = () => {
     if (!isPhoneNumber(phone)) {
       setPhoneError('请输入正确的 11 位手机号')
@@ -51,6 +75,7 @@ export function LoginPage() {
     setPhoneError('')
     setCodeError('')
     setCountdown(60)
+    setToast('已发送')
   }
 
   const handleLogin = () => {
@@ -180,6 +205,7 @@ export function LoginPage() {
             message="请勾选同意用户协议和隐私协议"
             onClose={() => setHintVisible(false)}
           />
+          <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />
         </div>
 
         <div className="mt-6 space-y-3">

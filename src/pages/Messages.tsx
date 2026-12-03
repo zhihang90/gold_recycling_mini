@@ -362,7 +362,7 @@ export function MessagesPage() {
             tone="primary"
             onClick={() => {
               markAllMessagesRead()
-              setToast('全部消息已标记为已读')
+              setToast('已标记')
             }}
           >
             全部已读

@@ -17,12 +17,12 @@ import {
   Toast,
 } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
-import { loginRedirectState, paths } from '@/routes/paths'
+import { loginRedirectState, paths, routePath } from '@/routes/paths'
 
 /** 营业执照 OCR 模拟结果：企业信息 + 法人信息自动带出 */
 const MOCK_OCR_RESULT = {
-  companyName: '安盛华黄金珠宝有限公司',
-  creditCode: '91440300MA5D8X9X8X',
+  companyName: '周大福珠宝集团有限公司',
+  creditCode: '91440300MA5FQ8XK2P',
   companyType: '有限责任公司',
   capital: '500 万元',
   legalName: '张三',
@@ -30,14 +30,17 @@ const MOCK_OCR_RESULT = {
   legalPhone: '13800138000',
 }
 
-export function EnterpriseStepBaseInfoPage() {
+export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?: boolean }) {
   const navigate = useNavigate()
-  const { member, draft, update, save, completedIndices } = useEnterpriseKyc({ seedMock: true })
+  const { member, draft, update, save, completedIndices } = useEnterpriseKyc({
+    seedMock: !forceEmpty,
+    forceEmpty,
+  })
   const [toast, setToast] = useState<string | null>(null)
   const [cameraDialogOpen, setCameraDialogOpen] = useState(false)
 
-  // 返回直接回“我的”；face 步骤通过独立的人脸识别页完成，base-info "保存并下一步" 始终弹摄像头权限框 → 进入 face
-  const prevPath = paths.me
+  // 返回回企业「我的」；face 步骤通过独立的人脸识别页完成，base-info "保存并下一步" 始终弹摄像头权限框 → 进入 face
+  const prevPath = routePath('me.enterpriseHome')
 
   if (!member) {
     return (
@@ -174,6 +177,10 @@ export function EnterpriseStepBaseInfoPage() {
         {/* 温馨提示：内容区最上方 */}
         <div className="rounded-lg bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
           温馨提示：仅限珠宝、金银相关经营范围内的企业或个体工商户，详情请联系在线客服。
+        </div>
+
+        <div className="rounded-lg bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          审核时效：提交后 1~3 个工作日完成审核；如被驳回，可修改资料后重新提交，不限次数。
         </div>
 
         {/* 卡片 1：企业基本信息（营业执照 OCR + 企业字段） */}

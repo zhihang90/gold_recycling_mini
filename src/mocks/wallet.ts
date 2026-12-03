@@ -2,6 +2,7 @@ import { round2 } from '@/lib/money'
 
 import { createExternalStore } from '@/stores/createExternalStore'
 import { tailNo, type BankAccount } from './bankAccounts'
+import { appendHoldingLedger } from './holdings'
 import { STORAGE_KEYS } from './keys'
 import { readSession, writeSession } from './storage'
 
@@ -52,6 +53,24 @@ export function debitWallet(amount: number) {
   updateWalletBalance((prev) => prev.available - amount)
 }
 
+/** 钱包支付：扣减可用余额，并写入「余额变动明细」 */
+export function payWithWallet(amount: number, orderId: string) {
+  debitWallet(amount)
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const at = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  appendHoldingLedger({
+    id: `lg-${orderId}-wallet`,
+    scene: 'wallet-pay',
+    title: '购金支付',
+    meta: `订单号 ${orderId}`,
+    at,
+    amount: -round2(amount),
+    statusText: '交易成功',
+    statusTone: 'success',
+  })
+}
+
 function updateWalletBalance(next: (prev: WalletBalance) => number) {
   const prev = walletBalanceStore.getState()
   const balance: WalletBalance = {
@@ -65,7 +84,6 @@ export type RechargeStatus =
   | 'waiting'
   | 'detecting'
   | 'delayed'
-  | 'pendingClaim'
   | 'success'
   | 'failed'
   | 'closed'
@@ -79,7 +97,7 @@ interface RechargeOrder {
   accountNo: string
 }
 
-export type WithdrawStatus = 'processing' | 'reviewing' | 'success' | 'failed' | 'cancelled'
+export type WithdrawStatus = 'processing' | 'success' | 'failed'
 
 interface WithdrawOrder {
   id: string
@@ -122,6 +140,37 @@ export const SAMPLE_WITHDRAW_ORDER: WithdrawOrder = {
 
 /** 资金流水对应的演示单据，保证从流水进入详情时金额与卡信息一致 */
 export const DEMO_RECHARGE_ORDERS: Record<string, RechargeOrder> = {
+  'lg-20261130-recharge-waiting': {
+    id: 'R20261130091000',
+    amount: 500,
+    status: 'waiting',
+    createdAt: Date.parse('2026-11-30T09:10:00'),
+    accountNo: RECHARGE_PAYEE.accountNo,
+  },
+  'lg-20261129-recharge-detecting': {
+    id: 'R20261129142000',
+    amount: 2000,
+    status: 'detecting',
+    createdAt: Date.parse('2026-11-29T14:20:00'),
+    paidAt: Date.parse('2026-11-29T14:24:10'),
+    accountNo: RECHARGE_PAYEE.accountNo,
+  },
+  'lg-20261128-recharge-delayed': {
+    id: 'R20261128110500',
+    amount: 3000,
+    status: 'delayed',
+    createdAt: Date.parse('2026-11-28T11:05:00'),
+    paidAt: Date.parse('2026-11-28T11:09:30'),
+    accountNo: RECHARGE_PAYEE.accountNo,
+  },
+  'lg-20261127-recharge-failed': {
+    id: 'R20261127164000',
+    amount: 500,
+    status: 'failed',
+    createdAt: Date.parse('2026-11-27T16:40:00'),
+    paidAt: Date.parse('2026-11-27T16:45:00'),
+    accountNo: RECHARGE_PAYEE.accountNo,
+  },
   'lg-20261126-recharge': {
     id: 'R20261126101208',
     amount: 1000,
@@ -136,6 +185,13 @@ export const DEMO_RECHARGE_ORDERS: Record<string, RechargeOrder> = {
     status: 'success',
     createdAt: Date.parse('2026-11-10T18:22:41'),
     paidAt: Date.parse('2026-11-10T18:23:20'),
+    accountNo: RECHARGE_PAYEE.accountNo,
+  },
+  'lg-20261125-recharge-closed': {
+    id: 'R20261125193000',
+    amount: 800,
+    status: 'closed',
+    createdAt: Date.parse('2026-11-25T19:30:00'),
     accountNo: RECHARGE_PAYEE.accountNo,
   },
 }
@@ -162,10 +218,33 @@ export const DEMO_WITHDRAW_ORDERS: Record<string, WithdrawOrder> = {
     createdAt: Date.parse('2026-11-12T20:03:44'),
     finishedAt: Date.parse('2026-11-14T09:12:00'),
   },
+  'lg-20261122-withdraw': {
+    id: 'WD20261122103500',
+    amount: 5000,
+    fee: 0,
+    arrivedAmount: 5000,
+    bank: '中国工商银行',
+    cardTail: '6618',
+    status: 'success',
+    createdAt: Date.parse('2026-11-22T10:35:00'),
+    finishedAt: Date.parse('2026-11-22T14:08:00'),
+  },
 }
 
 export function readRechargeOrder() {
   return readSession<RechargeOrder>(STORAGE_KEYS.RECHARGE_ORDER)
+}
+
+/** 银行/运营确认到账：检测中或延迟状态转成功（幂等） */
+export function completeRechargeOrder(id: string): RechargeOrder | undefined {
+  const order = readRechargeOrder()
+  if (!order || order.id !== id) return undefined
+  if (order.status !== 'waiting' && order.status !== 'detecting' && order.status !== 'delayed') {
+    return undefined
+  }
+  const next: RechargeOrder = { ...order, status: 'success', paidAt: Date.now() }
+  writeRechargeOrder(next)
+  return next
 }
 
 function writeRechargeOrder(order: RechargeOrder) {
@@ -192,9 +271,8 @@ function writeWithdrawOrder(order: WithdrawOrder) {
   writeSession(STORAGE_KEYS.WITHDRAW_ORDER, order)
 }
 
-/** 提现同步出结果：下单即视为成功并记录到账时间 */
+/** 提现提交：自动出款，先进入处理中，由银行结果驱动终态 */
 export function createWithdrawOrder(amount: number, account: BankAccount): WithdrawOrder {
-  const now = Date.now()
   const order: WithdrawOrder = {
     id: stamp('WD'),
     amount: round2(amount),
@@ -202,12 +280,20 @@ export function createWithdrawOrder(amount: number, account: BankAccount): Withd
     arrivedAmount: round2(amount),
     bank: account.bank,
     cardTail: tailNo(account.cardNo),
-    status: 'success',
-    createdAt: now,
-    finishedAt: now,
+    status: 'processing',
+    createdAt: Date.now(),
   }
   writeWithdrawOrder(order)
   return order
+}
+
+/** 银行到账：写入成功与到账时间（幂等，仅处理中可完成） */
+export function completeWithdrawOrder(id: string): WithdrawOrder | undefined {
+  const order = readWithdrawOrder()
+  if (!order || order.id !== id || order.status !== 'processing') return undefined
+  const next: WithdrawOrder = { ...order, status: 'success', finishedAt: Date.now() }
+  writeWithdrawOrder(next)
+  return next
 }
 
 /** 收款账号展示：每 4 位空格分组 */

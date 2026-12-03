@@ -1,7 +1,7 @@
 import { BottomSheet, Button, Card, DetailPage, EmptyState } from '@/components'
 import { useReviewState } from '@/lib/useReviewState'
 import { cn } from '@/lib/utils'
-import { Info, MinusCircle, PlusCircle, RotateCcw } from 'lucide-react'
+import { Eye, EyeOff, Info, MinusCircle, PlusCircle, RotateCcw, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -12,16 +12,17 @@ import { paths } from '@/routes/paths'
 /**
  * 我的钱包：账户余额 + 充值/提现入口 + 钱包相关资金流水。
  * 从「我的」页面或资产概览卡的余额区进入。
- * 资金流水仅展示钱包账户余额的变动：充值入账、提现扣款、售后退款；
- * 购金扣款、回收到账属于资产侧，不在此展示。
+ * 资金流水仅展示钱包账户余额的变动：充值入账、提现扣款、售后退款、钱包购金扣款；
+ * 第三方支付购金、回收到账属于资产侧，不在此展示。
  */
-const WALLET_LEDGER_SCENES = ['recharge', 'withdraw', 'refund'] as const
+const WALLET_LEDGER_SCENES = ['recharge', 'withdraw', 'refund', 'wallet-pay'] as const
 type WalletLedgerScene = (typeof WALLET_LEDGER_SCENES)[number]
 
 const WALLET_LEDGER_ICON: Record<WalletLedgerScene, typeof PlusCircle> = {
   recharge: PlusCircle,
   withdraw: MinusCircle,
   refund: RotateCcw,
+  'wallet-pay': Wallet,
 }
 
 const WALLET_LEDGER_TONE: Record<'success' | 'warning' | 'muted' | 'danger', string> = {
@@ -32,9 +33,15 @@ const WALLET_LEDGER_TONE: Record<'success' | 'warning' | 'muted' | 'danger', str
 }
 
 const WALLET_LEDGER_LINK: Record<string, string> = {
+  'lg-20261130-recharge-waiting': `${paths.meRechargeDetail}?order=lg-20261130-recharge-waiting`,
+  'lg-20261129-recharge-detecting': `${paths.meRechargeDetail}?order=lg-20261129-recharge-detecting&demo=detecting`,
+  'lg-20261128-recharge-delayed': `${paths.meRechargeDetail}?order=lg-20261128-recharge-delayed&demo=delayed`,
+  'lg-20261127-recharge-failed': `${paths.meRechargeDetail}?order=lg-20261127-recharge-failed`,
   'lg-20261126-recharge': `${paths.meRechargeDetail}?order=lg-20261126-recharge&demo=success`,
+  'lg-20261125-recharge-closed': `${paths.meRechargeDetail}?order=lg-20261125-recharge-closed`,
   'lg-20261110-recharge': `${paths.meRechargeDetail}?order=lg-20261110-recharge&demo=success`,
   'lg-20261124-withdraw': `${paths.meWithdrawDetail}?order=lg-20261124-withdraw&demo=processing`,
+  'lg-20261122-withdraw': `${paths.meWithdrawDetail}?order=lg-20261122-withdraw&demo=success`,
   'lg-20261112-withdraw': `${paths.meWithdrawDetail}?order=lg-20261112-withdraw&demo=failed`,
 }
 
@@ -48,6 +55,7 @@ export function WalletPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [ruleOpen, setRuleOpen] = useState(false)
+  const [balanceHidden, setBalanceHidden] = useState(false)
   const balance = useWalletBalance()
   const review = useReviewState('me.wallet')
   const ledger = review.values.data === 'empty' ? [] : walletLedger()
@@ -56,55 +64,71 @@ export function WalletPage() {
 
   return (
     <DetailPage title="我的钱包" onBack={() => navigate(backTo)}>
-      {/* 余额主卡：金色渐变 */}
-      <div className="-mx-4 -mt-4 bg-gradient-to-b from-gold-600 to-gold-700 px-4 pt-4 pb-5 text-gold-50">
-        <div className="flex items-center gap-1">
-          <p className="text-caption text-gold-50/75">账户余额(元)</p>
+      {/* 余额主卡：白底，余额 + 充值/提现胶囊按钮 */}
+      <div className="-mx-4 -mt-4 border-b border-border-subtle bg-card px-4 pt-4 pb-5">
+        <div className="flex items-center gap-2">
+          <p className="text-body text-subtle-foreground">我的余额(元)</p>
+          <button
+            type="button"
+            aria-label={balanceHidden ? '显示余额' : '隐藏余额'}
+            onClick={() => setBalanceHidden((value) => !value)}
+            className="inline-flex text-subtle-foreground transition active:opacity-60"
+          >
+            {balanceHidden ? (
+              <EyeOff size={16} aria-hidden="true" />
+            ) : (
+              <Eye size={16} aria-hidden="true" />
+            )}
+          </button>
+          <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-micro text-warning">
+            <ShieldCheck size={12} aria-hidden="true" />
+            资金保障中
+          </span>
           <button
             type="button"
             aria-label="查看余额说明"
             onClick={() => setRuleOpen(true)}
-            className="inline-flex text-gold-50/60 transition active:opacity-60"
+            className="ml-auto inline-flex text-subtle-foreground transition active:opacity-60"
           >
-            <Info size={12} aria-hidden="true" />
+            <Info size={14} aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-1 flex items-baseline gap-1">
-          <span className="text-body font-medium">¥</span>
-          <span className="text-display tabular">{balance.available.toFixed(2)}</span>
+
+        <p
+          className={
+            'mt-2 text-[40px] leading-none font-semibold tabular text-foreground' // ui-allow
+          }
+        >
+          {balanceHidden ? '****' : balance.available.toFixed(2)}
         </p>
 
-        <div className="mt-4 border-t border-white/15 pt-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate(paths.meRecharge, { state: location.state })}
-            >
-              <PlusCircle size={14} aria-hidden="true" />
-              充值
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate(paths.meWithdraw, { state: location.state })}
-            >
-              <MinusCircle size={14} aria-hidden="true" />
-              提现
-            </Button>
-          </div>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(paths.meRecharge, { state: location.state })}
+            className="flex h-11 items-center justify-center rounded-full bg-primary-soft text-body-strong text-primary transition active:opacity-80"
+          >
+            充值
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(paths.meWithdraw, { state: location.state })}
+            className="flex h-11 items-center justify-center rounded-full bg-primary text-body-strong text-primary-foreground transition active:opacity-80"
+          >
+            提现
+          </button>
         </div>
       </div>
 
-      {/* 钱包资金流水：直接内嵌，仅展示余额变动 */}
+      {/* 余额变动明细：直接内嵌，仅展示钱包余额的变动 */}
       <Card padding="none" className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2.5">
-          <h3 className="text-card-title text-foreground">资金流水</h3>
-          <span className="text-micro text-subtle-foreground">充值·提现·退款</span>
+          <h3 className="text-card-title text-foreground">余额变动明细</h3>
+          <span className="text-micro text-subtle-foreground">充值·提现·购金·退款</span>
         </div>
         {ledger.length === 0 ? (
           <div className="p-3">
-            <EmptyState title="暂无流水" description="充值、提现与退款记录将在这里展示" />
+            <EmptyState title="暂无流水" description="充值、提现、购金与退款记录将在这里展示" />
           </div>
         ) : (
           <div className="divide-y divide-border-subtle">

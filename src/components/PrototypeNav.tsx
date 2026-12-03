@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronDown, Recycle, RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Recycle, RotateCcw } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PROTOTYPE_MENU } from '@/routes/prototypeMenu'
@@ -18,12 +18,26 @@ import { STORAGE_KEYS } from '@/mocks/keys'
 import { paths, routePath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 
+/** 当前路径所属的一级分组：切账号或直达页面后自动展开，避免落在收起的分组里 */
+function groupOfPath(path: string) {
+  return (
+    PROTOTYPE_MENU.find((group) =>
+      group.sections.some((section) => section.items.some((item) => item.path === path)),
+    )?.title ?? null
+  )
+}
+
+/** 原型自身写入 localStorage 的键前缀：功能开关/账号/种子，以及支付密码与行情偏好 */
+const RESET_STORAGE_PREFIXES = ['gold-recycling.', 'gold_recycling.', 'gold_market_', 'gold_price_']
+
 /**
  * 桌面演示左栏（D26）：仅 PC 演示可见，不进入正式页面内容。
  * ≥ 900px 才出现，窄窗口自动隐藏，避免和内容抢空间。
  *
- * 双层收起：group（一级卡片）+ section（二级分组）都能展开/收起。
- * collapsed key：group.title 或 `${group.title}::${section.title}`，
+ * 双层收起：group（一级卡片）默认只展开当前页所在分组，手风琴式切换；
+ * 切换账号或跳转页面后自动展开目标页所在分组。
+ * 底部「全部展开 / 全部收起」可临时放开所有分组。
+ * section（二级分组）可单独收起，默认展开。collapsed key 用 `${group}::${section}`，
  * 用 :: 分隔防止不同 group 下同名 section 互相影响。
  */
 export function PrototypeNav() {
@@ -40,15 +54,19 @@ export function PrototypeNav() {
         : 'individual'
       : 'current'
   const maskedPhone = member ? `${member.phone.slice(0, 3)}****${member.phone.slice(7)}` : '未登录'
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-    /** 公共组件库 默认收起 */
-    '公共组件库': true,
-    /** 首页 Tab 下的黄金回收 section 默认收起 */
-    '首页 Tab::黄金回收': true,
-  })
   /** 弹层状态条目靠查询串区分，这里按「路径 + 查询串」精确匹配当前项 */
   const current = `${pathname}${search}`
+  /** 手风琴：默认展开当前页所在分组；expandedAll 用于「全部展开」临时放开 */
+  const [openGroup, setOpenGroup] = useState<string | null>(() => groupOfPath(current))
+  const [expandedAll, setExpandedAll] = useState(false)
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const [resetOpen, setResetOpen] = useState(false)
+
+  // 路由变化（含切换账号后落地默认页）时，同步展开当前页所在分组
+  useEffect(() => {
+    const group = groupOfPath(current)
+    if (group) setOpenGroup(group)
+  }, [current])
   /** 按首期上线范围过滤：回收关闭时整段隐藏，页面数同步减少 */
   const menu = PROTOTYPE_MENU.map((group) => ({
     ...group,
@@ -74,7 +92,7 @@ export function PrototypeNav() {
     window.location.reload()
   }
 
-  /** 三个角色：个人张三 / 企业安盛华 / 当前账号（恢复上次登录的普通账号） */
+  /** 三个角色：个人张三 / 企业周大福 / 当前账号（恢复上次登录的普通账号） */
   const switchRole = (next: DemoIdentity | 'current') => {
     if (next !== 'current') {
       if (role !== next) switchIdentity(next)
@@ -93,12 +111,18 @@ export function PrototypeNav() {
     navigate(paths.login)
   }
 
-  /** 还原为首次打开网站的数据模型：清空登录态与全部演示数据，评审开关恢复默认 */
+  /** 还原为首次打开网站的数据模型：清空登录态、支付密码与全部演示数据，评审开关恢复默认 */
   const resetPrototype = () => {
     try {
       sessionStorage.clear()
-      window.localStorage.removeItem('gold-recycling.features')
-      window.localStorage.removeItem('gold-recycling.identity')
+      const keys = Array.from({ length: window.localStorage.length }, (_, i) =>
+        window.localStorage.key(i),
+      )
+      keys.forEach((key) => {
+        if (key && RESET_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+          window.localStorage.removeItem(key)
+        }
+      })
     } catch {
       // 隐私模式下忽略
     }
@@ -114,7 +138,7 @@ export function PrototypeNav() {
         </div>
         <div className="min-w-0">
           <div className="font-serif text-body-strong text-foreground">
-            宏恩泽 · 投资金
+            金亥 · 投资金
           </div>
           <div className="mt-1 text-caption text-subtle-foreground">
             H5 原型 · 页面导航 · 共 {pageCount} 个页面
@@ -132,7 +156,7 @@ export function PrototypeNav() {
           {(
             [
               { key: 'individual' as const, label: '个人张三' },
-              { key: 'enterprise' as const, label: '企业安盛华' },
+              { key: 'enterprise' as const, label: '企业周大福' },
               { key: 'current' as const, label: '当前账号' },
             ]
           ).map((item) => {
@@ -185,7 +209,7 @@ export function PrototypeNav() {
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
         {menu.map((group) => {
           const groupKey = group.title
-          const groupClosed = collapsed[groupKey] ?? false
+          const groupClosed = !expandedAll && openGroup !== groupKey
           const groupActive = group.sections.some((section) =>
             section.items.some((item) => item.path === current),
           )
@@ -198,9 +222,14 @@ export function PrototypeNav() {
               <button
                 type="button"
                 aria-expanded={!groupClosed}
-                onClick={() =>
-                  setCollapsed((prev) => ({ ...prev, [groupKey]: !groupClosed }))
-                }
+                onClick={() => {
+                  if (expandedAll) {
+                    setExpandedAll(false)
+                    setOpenGroup(groupKey)
+                    return
+                  }
+                  setOpenGroup((prev) => (prev === groupKey ? null : groupKey))
+                }}
                 className="flex w-full items-center justify-between px-3 py-2"
               >
                 <span className="flex items-center gap-2 text-caption-strong text-foreground">
@@ -220,7 +249,7 @@ export function PrototypeNav() {
                 <div className="pb-1">
                   {group.sections.map((section) => {
                     const secKey = `${group.title}::${section.title ?? '__default'}`
-                    const secClosed = collapsed[secKey] ?? false
+                    const secClosed = collapsedSections[secKey] ?? false
                     const secActive = section.items.some((item) => item.path === current)
 
                     return (
@@ -230,7 +259,7 @@ export function PrototypeNav() {
                             type="button"
                             aria-expanded={!secClosed}
                             onClick={() =>
-                              setCollapsed((prev) => ({ ...prev, [secKey]: !secClosed }))
+                              setCollapsedSections((prev) => ({ ...prev, [secKey]: !secClosed }))
                             }
                             className="flex w-full items-center justify-between px-3 pb-1.5 pt-1 text-left text-caption text-subtle-foreground hover:text-foreground"
                           >
@@ -317,6 +346,26 @@ export function PrototypeNav() {
       <div className="mt-3 space-y-2 border-t border-border-subtle px-1 pt-3">
         <button
           type="button"
+          onClick={() => {
+            if (expandedAll) {
+              setExpandedAll(false)
+              setOpenGroup(null)
+            } else {
+              setExpandedAll(true)
+              setCollapsedSections({})
+            }
+          }}
+          className="flex w-full items-center justify-center gap-1.5 rounded-md bg-card px-3 py-2 text-caption text-muted-foreground ring-1 ring-border transition hover:text-foreground"
+        >
+          {expandedAll ? (
+            <ChevronsDownUp size={13} aria-hidden="true" />
+          ) : (
+            <ChevronsUpDown size={13} aria-hidden="true" />
+          )}
+          {expandedAll ? '全部收起' : '全部展开'}
+        </button>
+        <button
+          type="button"
           onClick={() => setResetOpen(true)}
           className="flex w-full items-center justify-center gap-1.5 rounded-md bg-card px-3 py-2 text-caption text-muted-foreground ring-1 ring-border transition hover:text-foreground"
         >
@@ -324,7 +373,7 @@ export function PrototypeNav() {
           重新初始化
         </button>
         <p className="text-caption text-subtle-foreground">
-          点击条目直达对应页面
+          点击分组展开，条目直达对应页面
           <br />
           窗口宽度 ≥ 900px 时显示此栏
         </p>

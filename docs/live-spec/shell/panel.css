@@ -51,7 +51,7 @@
 
 /* ---------- 头部 ---------- */
 #spec-panel .sp-head {
-  padding: 14px 16px 12px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--sp-line);
   background: linear-gradient(180deg, #fbf7ee 0%, #fffdf9 100%);
 }
@@ -76,20 +76,185 @@
   text-transform: uppercase;
 }
 
-#spec-panel .sp-title {
-  margin: 3px 0 0;
-  font-size: 16px;
+#spec-panel .sp-titleline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 标题即下拉：模块名作为可点击标题，右侧箭头展开模块列表 */
+#spec-panel .sp-picker {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#spec-panel .sp-picker-btn {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 2px 6px;
+  color: var(--sp-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.4;
+  text-align: left;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+#spec-panel .sp-picker-btn:hover {
+  background: #f3eee2;
+}
+
+#spec-panel .sp-picker-btn[aria-expanded='true'] {
+  background: #fff;
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 2px rgba(31, 36, 32, 0.05);
+}
+
+#spec-panel .sp-picker-btn:focus-visible {
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 2px rgba(139, 109, 47, 0.14);
+  outline: none;
+}
+
+#spec-panel .sp-picker-value {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 7px;
+}
+
+#spec-panel .sp-picker-num {
+  flex: 0 0 auto;
+  color: var(--sp-accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+#spec-panel .sp-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#spec-panel .sp-picker-caret {
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-top: 5px solid #8a8f86;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  transition: transform 0.18s ease;
+}
+
+#spec-panel .sp-picker-btn[aria-expanded='true'] .sp-picker-caret {
+  border-top-color: var(--sp-accent);
+  transform: rotate(180deg);
+}
+
+#spec-panel .sp-picker-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -6px;
+  z-index: 30;
+  width: max-content;
+  min-width: 208px;
+  max-width: min(320px, 80vw);
+  max-height: min(62vh, 430px);
+  padding: 6px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+  box-shadow: 0 16px 38px rgba(31, 36, 32, 0.16);
+}
+
+#spec-panel .sp-picker-menu[hidden] {
+  display: none;
+}
+
+#spec-panel .sp-picker-group {
+  margin: 5px 0 2px;
+  padding: 0 8px;
+  color: var(--sp-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+#spec-panel .sp-picker-group:first-child {
+  margin-top: 2px;
+}
+
+#spec-panel .sp-picker-item {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 9px;
+  padding: 6px 8px;
+  color: var(--sp-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+}
+
+#spec-panel .sp-picker-item .sp-picker-num {
+  width: 16px;
+  flex: 0 0 auto;
+  color: var(--sp-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+#spec-panel .sp-picker-item.is-active .sp-picker-num {
+  color: var(--sp-accent);
+}
+
+#spec-panel .sp-picker-item:hover {
   color: var(--sp-ink);
+  background: var(--sp-soft);
+}
+
+#spec-panel .sp-picker-item.is-active {
+  color: var(--sp-primary);
+  background: #eef3ee;
+  font-weight: 600;
+}
+
+#spec-panel .sp-picker-item.is-active::after {
+  margin-left: auto;
+  content: '✓';
+  font-size: 10px;
 }
 
 #spec-panel .sp-route {
-  margin: 4px 0 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  margin: 0 0 0 auto;
   overflow: hidden;
   color: var(--sp-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -114,40 +279,6 @@
 #spec-panel .sp-collapse:hover {
   color: var(--sp-accent);
   border-color: #d9c9a2;
-}
-
-/* ---------- 模块切换 ---------- */
-#spec-panel .sp-switch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--sp-line);
-  background: #fffdf9;
-}
-
-#spec-panel .sp-switch label {
-  flex: 0 0 auto;
-  color: var(--sp-muted);
-  font-size: 11px;
-}
-
-#spec-panel .sp-switch select {
-  min-width: 0;
-  flex: 1;
-  padding: 5px 8px;
-  color: var(--sp-ink);
-  background: #fff;
-  border: 1px solid var(--sp-line);
-  border-radius: 7px;
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-}
-
-#spec-panel .sp-switch select:focus-visible {
-  border-color: var(--sp-accent);
-  box-shadow: 0 0 0 2px rgba(139, 109, 47, 0.14);
 }
 
 /* ---------- 滚动区 ---------- */
@@ -308,7 +439,8 @@
 }
 
 #spec-panel .sp-table table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 11px;
   line-height: 1.55;
@@ -364,6 +496,13 @@
   height: auto;
 }
 
+#spec-panel .sp-doc img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+
 #spec-panel .sp-doc .sp-mermaid-fail {
   color: #b42318;
   font-size: 11px;
@@ -411,10 +550,24 @@
 /* ---------- 底部导航 ---------- */
 #spec-panel .sp-foot {
   display: flex;
-  gap: 8px;
-  padding: 9px 16px;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 16px 10px;
   background: #fffdf9;
   border-top: 1px solid var(--sp-line);
+}
+
+#spec-panel .sp-count {
+  margin: 0;
+  color: var(--sp-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+#spec-panel .sp-foot-row {
+  display: flex;
+  gap: 8px;
 }
 
 #spec-panel .sp-foot button {

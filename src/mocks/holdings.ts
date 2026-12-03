@@ -1,7 +1,7 @@
 /** 持仓与资金：按账号隔离，首次进入由 accountSeed 播种 */
 
 import { STORAGE_KEYS } from './keys'
-import { readSession } from './storage'
+import { readSession, writeSession } from './storage'
 
 export interface HoldingLot {
   id: string
@@ -19,8 +19,14 @@ export interface HoldingLot {
   boughtAt: string
 }
 
-/** 资金流水场景：购金、充值、提现、回收到账、售后退款 */
-export type LedgerScene = 'purchase' | 'recharge' | 'withdraw' | 'recycle' | 'refund'
+/** 资金流水场景：购金、充值、提现、回收到账、售后退款、钱包支付 */
+type LedgerScene =
+  | 'purchase'
+  | 'recharge'
+  | 'withdraw'
+  | 'recycle'
+  | 'refund'
+  | 'wallet-pay'
 
 export interface LedgerEntry {
   id: string
@@ -38,8 +44,48 @@ export interface LedgerEntry {
   statusTone: 'success' | 'warning' | 'muted' | 'danger'
 }
 
-/** 资金流水演示：覆盖成功、处理中、已退回三类结果 */
+/** 资金流水演示：覆盖充值 6 态、提现 3 态与回收/退款/购金结果 */
 export const HOLDINGS_LEDGER: LedgerEntry[] = [
+  {
+    id: 'lg-20261130-recharge-waiting',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-30 09:10:00',
+    amount: 500,
+    statusText: '待转账',
+    statusTone: 'warning',
+  },
+  {
+    id: 'lg-20261129-recharge-detecting',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-29 14:20:00',
+    amount: 2000,
+    statusText: '到账确认中',
+    statusTone: 'warning',
+  },
+  {
+    id: 'lg-20261128-recharge-delayed',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-28 11:05:00',
+    amount: 3000,
+    statusText: '延迟未到账',
+    statusTone: 'warning',
+  },
+  {
+    id: 'lg-20261127-recharge-failed',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-27 16:40:00',
+    amount: 500,
+    statusText: '交易失败',
+    statusTone: 'danger',
+  },
   {
     id: 'lg-20261126-recharge',
     scene: 'recharge',
@@ -51,6 +97,16 @@ export const HOLDINGS_LEDGER: LedgerEntry[] = [
     statusTone: 'success',
   },
   {
+    id: 'lg-20261125-recharge-closed',
+    scene: 'recharge',
+    title: '充值',
+    meta: '专属收款账号',
+    at: '2026-11-25 19:30:00',
+    amount: 800,
+    statusText: '已关闭',
+    statusTone: 'muted',
+  },
+  {
     id: 'lg-20261124-withdraw',
     scene: 'withdraw',
     title: '提现',
@@ -59,6 +115,16 @@ export const HOLDINGS_LEDGER: LedgerEntry[] = [
     amount: -2000,
     statusText: '处理中',
     statusTone: 'warning',
+  },
+  {
+    id: 'lg-20261122-withdraw',
+    scene: 'withdraw',
+    title: '提现',
+    meta: '中国工商银行（尾号 6618）',
+    at: '2026-11-22 10:35:00',
+    amount: -5000,
+    statusText: '交易成功',
+    statusTone: 'success',
   },
   {
     id: 'lg-20261120-recycle',
@@ -143,6 +209,11 @@ export function readHoldingLots(): HoldingLot[] {
 /** 当前账号的资金流水 */
 export function readHoldingLedger(): LedgerEntry[] {
   return readSession<LedgerEntry[]>(STORAGE_KEYS.HOLDINGS_LEDGER) ?? []
+}
+
+/** 追加一条流水到最前面：钱包支付等实时余额变动 */
+export function appendHoldingLedger(entry: LedgerEntry) {
+  writeSession(STORAGE_KEYS.HOLDINGS_LEDGER, [entry, ...readHoldingLedger()])
 }
 
 /** 汇总持仓：重量、市值、盈亏与收益率 */

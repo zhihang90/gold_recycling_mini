@@ -14,6 +14,7 @@ import { ChevronDown, Clock, Headset, MessageSquareMore, ShieldAlert } from 'luc
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { SUPPORT_CATEGORIES, SUPPORT_FAQS, type SupportCategory } from '@/mocks/support'
+import { useReviewState } from '@/lib/useReviewState'
 import { routePath } from '@/routes/paths'
 
 /** 客服首页：智能问答入口 + 投诉建议，问答展开就地看答案 */
@@ -25,6 +26,13 @@ export function SupportHomePage() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<SupportCategory | 'all'>('all')
   const [openId, setOpenId] = useState<string | null>(null)
+  const review = useReviewState('support.home')
+
+  // 桌面评审：直接展示无结果 / 有结果
+  useEffect(() => {
+    if (review.values.search === 'empty') setQuery('不存在的关键词')
+    else if (review.values.search === 'matched') setQuery('提现')
+  }, [review.values.search])
 
   // 评价 / 投诉提交后带回的提示只消费一次，避免返回时重复出现
   useEffect(() => {

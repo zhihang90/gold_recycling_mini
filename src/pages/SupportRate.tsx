@@ -1,5 +1,5 @@
 import { Button, Card, Chip, DetailPage, FormField, InlineNotice, Toast } from '@/components'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Headset, Star } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -11,6 +11,7 @@ import {
   supportTimeLabel,
   type SupportSession,
 } from '@/mocks/support'
+import { useReviewState } from '@/lib/useReviewState'
 import { routePath } from '@/routes/paths'
 
 const RATE_LABELS = ['', '非常不满意', '不满意', '一般', '满意', '非常满意']
@@ -33,6 +34,20 @@ export function SupportRatePage() {
   const [tags, setTags] = useState<string[]>(session.rating?.tags ?? [])
   const [comment, setComment] = useState(session.rating?.comment ?? '')
   const [toast, setToast] = useState<string | null>(null)
+  const review = useReviewState('support.rate')
+
+  // 桌面评审：空白评价 / 已填五星与标签
+  useEffect(() => {
+    if (review.values.rating === 'empty') {
+      setScore(0)
+      setTags([])
+      setComment('')
+    } else if (review.values.rating === 'filled') {
+      setScore(5)
+      setTags(SUPPORT_RATE_TAGS.slice(0, 2))
+      setComment('客服响应很快，问题已解决。')
+    }
+  }, [review.values.rating])
 
   const toggleTag = (tag: string) => {
     setTags((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]))
@@ -50,7 +65,7 @@ export function SupportRatePage() {
       at: Date.now(),
     })
     navigate(routePath('support.home'), {
-      state: { toast: '感谢您的评价，我们会持续改进服务' },
+      state: { toast: '已评价' },
     })
   }
 

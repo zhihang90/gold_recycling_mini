@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useSearchParams } from 'react-router-dom'
-
 import { REVIEW_STATES, type ReviewStateGroup } from '@/routes/reviewStates'
 
 const DESKTOP_QUERY = '(min-width: 900px)'
-const STORAGE_PREFIX = 'review-state:'
 const PARAM_PREFIX = 'rv_'
 const CHANGE_EVENT = 'review-state:change'
 /** 没有登记评审状态的路由复用同一空数组，避免每次渲染产生新引用 */
@@ -60,75 +58,62 @@ function normalizeGroups(
   return next
 }
 
-function readStored(routeId: string): Record<string, string> {
-  try {
-    const raw = sessionStorage.getItem(`${STORAGE_PREFIX}${routeId}`)
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writeStored(routeId: string, values: Record<string, string>) {
-  try {
-    sessionStorage.setItem(`${STORAGE_PREFIX}${routeId}`, JSON.stringify(values))
-  } catch {
-    // 存储不可用时只保留本次会话内的页内状态
-  }
-}
-
-function resolveInitial(
-  groups: ReviewStateGroup[],
-  routeId: string,
-  searchParams: URLSearchParams,
-  enabled: boolean,
-): Record<string, string> {
-  const stored = enabled ? readStored(routeId) : {}
-  const resolved = groups.reduce<Record<string, string>>((result, group) => {
-    const fromUrl = searchParams.get(`${PARAM_PREFIX}${group.id}`)
-    const candidate = fromUrl ?? stored[group.id]
-    result[group.id] =
-      candidate && optionValues(group).includes(candidate) ? candidate : group.defaultValue
+function defaultValues(groups: ReviewStateGroup[]): Record<string, string> {
+  return groups.reduce<Record<string, string>>((result, group) => {
+    result[group.id] = group.defaultValue
     return result
   }, {})
-  return enabled ? normalizeGroups(groups, resolved) : resolved
+}
+
+/** 从 URL 还原评审选择：页内切换后页面会按查询串重挂载，需要靠参数恢复当前状态 */
+function resolveFromParams(
+  groups: ReviewStateGroup[],
+  searchParams: URLSearchParams,
+): Record<string, string> {
+  return groups.reduce<Record<string, string>>((result, group) => {
+    const fromUrl = searchParams.get(`${PARAM_PREFIX}${group.id}`)
+    result[group.id] =
+      fromUrl && optionValues(group).includes(fromUrl) ? fromUrl : group.defaultValue
+    return result
+  }, {})
 }
 
 /**
- * 桌面评审状态：URL 优先、sessionStorage 兜底，默认跟随真实业务状态。
- * 只影响展示分支，不写入任何业务数据。
+ * 桌面评审状态：只影响展示分支，不写入任何业务数据。
+ * 状态只存在于当前 URL，不落存储；离开页面后选择不会带到下一次进入。
+ * 页内切换通过 URL 参数与自定义事件同步，页面与面板始终保持一致。
  */
 export function useReviewState(routeId: string) {
   const groups = REVIEW_STATES[routeId] ?? EMPTY_GROUPS
   const isDesktop = useIsDesktop()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [storedValues, setStoredValues] = useState<Record<string, string>>(() =>
-    resolveInitial(groups, routeId, searchParams, isDesktop),
+  const [state, setState] = useState<Record<string, string>>(() =>
+    resolveFromParams(groups, searchParams),
   )
 
   useEffect(() => {
     if (!isDesktop) return
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<ReviewStateChange>).detail
-      if (detail?.routeId === routeId) setStoredValues(detail.values)
+      if (detail?.routeId === routeId) setState(detail.values)
     }
     window.addEventListener(CHANGE_EVENT, handler)
     return () => window.removeEventListener(CHANGE_EVENT, handler)
   }, [isDesktop, routeId])
 
-  /** URL 变化（浏览器前进/后退、手动改地址）时重新解析，保证面板与页面状态一致 */
+  /** URL 变化（页内切换、浏览器前进/后退、手动改地址）时重新解析 */
   useEffect(() => {
     if (!isDesktop) return
-    setStoredValues(resolveInitial(groups, routeId, searchParams, true))
-  }, [groups, isDesktop, routeId, searchParams])
+    setState(resolveFromParams(groups, searchParams))
+  }, [groups, isDesktop, searchParams])
 
   const values = useMemo(() => {
-    if (isDesktop) return storedValues
+    if (!isDesktop) return defaultValues(groups)
     return groups.reduce<Record<string, string>>((result, group) => {
-      result[group.id] = group.defaultValue
+      result[group.id] = state[group.id] ?? group.defaultValue
       return result
     }, {})
-  }, [groups, isDesktop, storedValues])
+  }, [groups, isDesktop, state])
 
   const setValue = useCallback(
     (groupId: string, value: string) => {
@@ -136,15 +121,14 @@ export function useReviewState(routeId: string) {
       const group = groups.find((item) => item.id === groupId)
       if (!group || !optionValues(group).includes(value)) return
 
-      const nextValues = normalizeGroups(groups, { ...storedValues, [groupId]: value })
-      setStoredValues(nextValues)
-      writeStored(routeId, nextValues)
+      const nextValues = normalizeGroups(groups, { ...state, [groupId]: value })
+      setState(nextValues)
       emitChange(routeId, nextValues)
 
       const nextParams = new URLSearchParams(searchParams)
       /** 同步本次改动与因联动被重置的依赖组，其余组的参数保持不变 */
       groups.forEach((item) => {
-        if (item.id !== groupId && nextValues[item.id] === storedValues[item.id]) return
+        if (item.id !== groupId && nextValues[item.id] === state[item.id]) return
         const key = `${PARAM_PREFIX}${item.id}`
         const nextValue = nextValues[item.id] ?? item.defaultValue
         if (nextValue === item.defaultValue) {
@@ -155,17 +139,13 @@ export function useReviewState(routeId: string) {
       })
       setSearchParams(nextParams, { replace: true })
     },
-    [groups, isDesktop, routeId, searchParams, setSearchParams, storedValues],
+    [groups, isDesktop, routeId, searchParams, setSearchParams, state],
   )
 
   const reset = useCallback(() => {
     if (!isDesktop) return
-    const defaults = groups.reduce<Record<string, string>>((result, group) => {
-      result[group.id] = group.defaultValue
-      return result
-    }, {})
-    setStoredValues(defaults)
-    writeStored(routeId, defaults)
+    const defaults = defaultValues(groups)
+    setState(defaults)
     emitChange(routeId, defaults)
 
     const nextParams = new URLSearchParams(searchParams)

@@ -11,27 +11,32 @@ import {
 import { routePath } from '@/routes/paths'
 
 /**
- * 订单详情的发票区块：未开票 → 申请开票；开票中/已开票 → 查看发票；
- * 已红冲 → 重新申请；售后中/已取消 → 说明不展示操作。
+ * 订单详情的发票区块：订单完成后（企业已提货）未开票 → 申请开票；开票中/已开票 → 查看发票；
+ * 未完成、售后中/已取消 → 不展示开票操作。
  */
 export function InvoiceEntryCard({
   orderId,
   orderType,
   orderStatus,
+  afterSale = false,
 }: {
   orderId: string
   orderType: InvoiceOrderType
   orderStatus: string
+  /** 订单存在进行中的售后单时，沿用「售后中」不展示开票操作 */
+  afterSale?: boolean
 }) {
   const navigate = useNavigate()
   const invoice = latestInvoiceOfOrder(orderId)
+  const invoiceable =
+    orderType === 'sales' ? orderStatus === 'completed' : orderStatus === 'picked-up'
 
-  if (orderStatus === 'cancelled' || orderStatus === 'pending-payment') return null
+  if (!invoice && !invoiceable) return null
 
   const applyPath = `${routePath('me.invoices.apply')}?orderId=${orderId}&orderType=${orderType}`
   const detailPath = invoice ? `${routePath('me.invoices.detail').replace(':invoiceId', invoice.id)}` : ''
 
-  if (orderStatus === 'after-sale') {
+  if (afterSale) {
     return (
       <Card padding="md" className="space-y-1.5">
         <div className="flex items-center gap-2">
@@ -64,15 +69,9 @@ export function InvoiceEntryCard({
           <p className="text-caption text-muted-foreground">
             {INVOICE_TYPE_LABEL[invoice.type]} · 价税合计 ¥{invoice.amount.toLocaleString()}
           </p>
-          {invoice.status === 'red-flushed' ? (
-            <Button block variant="secondary" onClick={() => navigate(applyPath)}>
-              重新申请开票
-            </Button>
-          ) : (
-            <Button block variant="secondary" onClick={() => navigate(detailPath)}>
-              查看发票
-            </Button>
-          )}
+          <Button block variant="secondary" onClick={() => navigate(detailPath)}>
+            查看发票
+          </Button>
         </>
       ) : (
         <>

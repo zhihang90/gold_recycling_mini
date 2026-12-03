@@ -1,11 +1,24 @@
-import { Button, Card, EmptyState, ListPage, MediaVisual, PriceText, SegmentedTabs } from '@/components'
-import { useState } from 'react'
-import { ClipboardList, Store } from 'lucide-react'
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  CountdownBar,
+  EmptyState,
+  ListPage,
+  MediaVisual,
+  PriceText,
+  SegmentedTabs,
+  Toast,
+} from '@/components'
+import { useEffect, useState } from 'react'
+import { ClipboardList } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import { images } from '@/assets/images'
 
 import {
+  cancelEnterpriseOrder,
+  ENTERPRISE_CANCEL_REASON_LABEL,
   ENTERPRISE_FILTERS,
   ENTERPRISE_STATUS_LABEL,
   ENTERPRISE_STATUS_TONE,
@@ -18,20 +31,51 @@ import { ORDER_STATUS_TONE_CLASS } from '@/lib/statusTone'
 import { enterpriseOrderDetailPath, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
 
+/** 可选筛选值集合：ENTERPRISE_FILTERS 为静态常量，提到模块级避免 effect 依赖抖动 */
+const VALID_FILTER_VALUES = ENTERPRISE_FILTERS.map((item) => item.value)
+function resolveEnterpriseFilter(value: string): 'all' | EnterpriseOrderStatus {
+  return VALID_FILTER_VALUES.includes(value as 'all' | EnterpriseOrderStatus)
+    ? (value as 'all' | EnterpriseOrderStatus)
+    : 'all'
+}
+
 /**
  * 企业订单列表：只有企业购金订单，没有回收订单，
- * 状态也只有全部 / 待提货 / 已提货，与个人订单列表完全分开。
+ * 筛选包含全部 / 待支付 / 待提货 / 已提货 / 已取消，与个人订单列表完全分开。
  */
 export function EnterpriseOrdersPage() {
   const navigate = useNavigate()
   const review = useReviewState('orders.enterprise')
   const reviewFilter = review.values.filter ?? 'auto'
-  const [orders] = useState(readEnterpriseOrders)
-  const [filter, setFilter] = useState<'all' | EnterpriseOrderStatus>(
-    reviewFilter === 'pending-pickup' || reviewFilter === 'picked-up' ? reviewFilter : 'all',
+  const [orders, setOrders] = useState(readEnterpriseOrders)
+  const [filter, setFilter] = useState<'all' | EnterpriseOrderStatus>(() =>
+    resolveEnterpriseFilter(reviewFilter),
   )
+  const [cancelId, setCancelId] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
-  const rows = filter === 'all' ? orders : orders.filter((order) => order.status === filter)
+  // 面板切换后同步列表筛选
+  useEffect(() => {
+    setFilter(resolveEnterpriseFilter(reviewFilter))
+  }, [reviewFilter])
+
+  /** 列表行取消订单：二次确认后流转到「已取消」（原因=用户取消）并刷新列表 */
+  const confirmCancel = () => {
+    if (!cancelId) return
+    cancelEnterpriseOrder(cancelId, 'user')
+    setOrders(readEnterpriseOrders())
+    setCancelId(null)
+    setToast('已取消')
+  }
+
+  const sourceRows = review.values.data === 'empty' ? [] : orders
+  const rows = filter === 'all' ? sourceRows : sourceRows.filter((order) => order.status === filter)
+
+  /** 列表行锁价倒计时到点：按超时取消，并刷新列表 */
+  const expireOrder = (orderId: string) => {
+    cancelEnterpriseOrder(orderId, 'timeout')
+    setOrders(readEnterpriseOrders())
+  }
 
   return (
     <ListPage
@@ -62,17 +106,45 @@ export function EnterpriseOrdersPage() {
         />
       ) : (
         rows.map((order) => (
-          <EnterpriseOrderCard key={order.id} order={order} />
+          <EnterpriseOrderCard
+            key={order.id}
+            order={order}
+            onCancel={setCancelId}
+            onExpire={expireOrder}
+          />
         ))
       )}
+
+      <ConfirmDialog
+        open={cancelId !== null}
+        title="取消订单"
+        description="待支付订单取消后立即关闭，不会扣款；需要时可在订单中再次购买。"
+        cancelText="再想想"
+        confirmText="确认取消"
+        tone="danger"
+        onConfirm={confirmCancel}
+        onClose={() => setCancelId(null)}
+      />
+
+      <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />
     </ListPage>
   )
 }
 
-function EnterpriseOrderCard({ order }: { order: EnterpriseOrder }) {
+function EnterpriseOrderCard({
+  order,
+  onCancel,
+  onExpire,
+}: {
+  order: EnterpriseOrder
+  onCancel: (orderId: string) => void
+  onExpire: (orderId: string) => void
+}) {
   const navigate = useNavigate()
-  const picked = order.status === 'picked-up'
   const openDetail = () => navigate(enterpriseOrderDetailPath(order.id))
+  const continuePay = () =>
+    navigate(`${routePath('buy.enterprise.checkout')}?grams=${order.grams}`)
+  const rebuy = () => navigate(routePath('buy.enterprise'))
 
   return (
     <Card
@@ -91,10 +163,7 @@ function EnterpriseOrderCard({ order }: { order: EnterpriseOrder }) {
       className="cursor-pointer space-y-3 transition active:bg-surface-2"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-caption-strong text-foreground">
-          <Store size={14} className="text-gold-700" aria-hidden="true" />
-          宏恩泽投资金
-        </span>
+        <span className="truncate text-caption text-subtle-foreground">{order.createdAt}</span>
         <span
           className={cn(
             'text-caption-strong',
@@ -109,7 +178,7 @@ function EnterpriseOrderCard({ order }: { order: EnterpriseOrder }) {
         <MediaVisual
           src={images.productBar10g}
           alt="足金投资金条"
-          className="h-16 w-16 shrink-0 rounded-md bg-gold-50"
+          className="h-11 w-11 shrink-0 rounded-md bg-gold-50"
         />
         <div className="min-w-0 flex-1">
           <p className="text-body text-foreground">足金投资金条</p>
@@ -120,19 +189,55 @@ function EnterpriseOrderCard({ order }: { order: EnterpriseOrder }) {
         <PriceText value={order.total} size="body" tone="gold" className="shrink-0" />
       </div>
 
-      <div className="flex items-end justify-between gap-3 border-t border-border-subtle pt-2.5">
-        <p className="truncate text-caption text-subtle-foreground">{order.createdAt}</p>
-        <p className="shrink-0 text-body-strong text-gold-800">
-          合计 ¥{order.total.toLocaleString()}
-        </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate text-caption text-subtle-foreground">{order.id}</p>
+        <span className="shrink-0 text-caption text-subtle-foreground">
+          合计：<PriceText value={order.total} size="body" />
+        </span>
       </div>
 
+      {order.status === 'cancelled' ? (
+        <p className="text-caption text-subtle-foreground">
+          取消原因：{ENTERPRISE_CANCEL_REASON_LABEL[order.cancelReason ?? 'user']}
+        </p>
+      ) : null}
+
       <div
-        className="flex flex-wrap justify-end gap-2"
+        className={cn(
+          'flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5',
+          order.status === 'pending-payment' && order.lockExpiresAt ? '' : 'justify-end',
+        )}
         onClick={(event) => event.stopPropagation()}
       >
-        {picked ? (
-          <Button size="sm" variant="secondary" onClick={() => navigate(routePath('buy.enterprise'))}>
+        {order.status === 'pending-payment' && order.lockExpiresAt ? (
+          <CountdownBar
+            plain
+            deadline={order.lockExpiresAt}
+            tone="danger"
+            format="seconds"
+            onEnd={() => onExpire(order.id)}
+            className="mr-auto min-w-0"
+            text={(remaining) => (
+              <>
+                {'请在'}
+                <span className="tabular">{remaining}</span>
+                {'内完成支付'}
+              </>
+            )}
+          />
+        ) : null}
+
+        {order.status === 'pending-payment' ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => onCancel(order.id)}>
+              取消订单
+            </Button>
+            <Button size="sm" onClick={continuePay}>
+              继续支付
+            </Button>
+          </>
+        ) : order.status === 'cancelled' || order.status === 'picked-up' ? (
+          <Button size="sm" variant="secondary" onClick={rebuy}>
             再次购买
           </Button>
         ) : (

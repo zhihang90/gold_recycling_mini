@@ -26,12 +26,6 @@ interface PrototypeMenuGroup {
  * 弹层状态（SHEET_STATES）统一收进页面评审状态面板，不再单独成卡。
  */
 
-/**
- * 特殊入口映射：一条 manifest route 展开成多个侧栏入口。
- * 目前空着——购买订单 / 回收订单已分别挂到各自业务组，不再从公共模块统一展开。
- */
-const MENU_ITEMS_BY_PATH: Record<string, PrototypeMenuItem[]> = {}
-
 export const PROTOTYPE_MENU: PrototypeMenuGroup[] = ROUTE_GROUPS.map((title) => {
   const sections: PrototypeMenuSection[] = []
 
@@ -39,7 +33,7 @@ export const PROTOTYPE_MENU: PrototypeMenuGroup[] = ROUTE_GROUPS.map((title) => 
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
     .forEach((route) => {
       const section = sections.find((item) => item.title === route.section)
-      const entries = MENU_ITEMS_BY_PATH[route.path] ?? [
+      const entries: PrototypeMenuItem[] = [
         { label: route.label, path: route.menuPath ?? route.path, audience: route.audience },
       ]
 

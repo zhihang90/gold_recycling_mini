@@ -2,6 +2,7 @@ import {
   BottomActionBar,
   Button,
   Card,
+  ConfirmDialog,
   MediaVisual,
   PriceText,
   Stepper,
@@ -66,6 +67,7 @@ export function CartPage() {
   })
   const [managing, setManaging] = useState(modeReview === 'manage')
   const [toast, setToast] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   /** 金价刷新时重算行金额，与买金页、详情页同一模型 */
   useLiveGoldPrice()
 
@@ -161,7 +163,7 @@ export function CartPage() {
                   {managing ? (
                     <TextLink
                       className="text-destructive"
-                      onClick={() => requireLogin(() => removeItem(item.variantId))}
+                      onClick={() => requireLogin(() => setPendingDelete(item.variantId))}
                     >
                       删除
                     </TextLink>
@@ -214,6 +216,20 @@ export function CartPage() {
         </div>
       </BottomActionBar>
 
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="删除商品"
+        description="确认从购物车删除该商品吗？"
+        cancelText="取消"
+        confirmText="删除"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingDelete) removeItem(pendingDelete)
+          setPendingDelete(null)
+          setToast('已删除')
+        }}
+        onClose={() => setPendingDelete(null)}
+      />
       <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />
     </TabPage>
   )

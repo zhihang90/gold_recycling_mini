@@ -115,13 +115,13 @@ export function BankAccountsPage() {
     setAccounts(next)
     setPendingDelete(null)
     if (next.length === 0) setManaging(false)
-    setToast('已删除该银行卡')
+    setToast('已删除')
   }
 
   const handleSetDefault = (id: string) => {
     setDefaultBankAccount(id)
     setAccounts(readBankAccounts())
-    setToast('已设为默认收款账户')
+    setToast('操作成功')
   }
 
   return (

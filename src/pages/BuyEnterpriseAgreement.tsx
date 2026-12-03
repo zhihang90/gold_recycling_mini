@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { COMPANY_AGREEMENT_DOCUMENTS } from '@/content/companyAgreements'
+import { useReviewState } from '@/lib/useReviewState'
 import { routePath } from '@/routes/paths'
 
 const MIN_GRAMS = 100
@@ -18,8 +19,18 @@ export function BuyEnterpriseAgreementPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const review = useReviewState('buy.enterprise.agreement')
   const [readPercent, setReadPercent] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
+
+  // 桌面评审：直接置为已读完
+  useEffect(() => {
+    if (review.values.read === 'read') setReadPercent(100)
+    else if (review.values.read === 'unread') {
+      setReadPercent(0)
+      scrollRef.current?.scrollTo({ top: 0 })
+    }
+  }, [review.values.read])
 
   // 回到确认订单页时带上克重，避免金额与所选规格丢失
   const gramsParam = Number.parseInt(searchParams.get('grams') ?? '', 10)

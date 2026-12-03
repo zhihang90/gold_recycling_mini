@@ -9,7 +9,7 @@ import type { ReviewStateOption } from '@/routes/reviewStates'
 
 /**
  * 桌面评审状态面板：只在设备框外的空白区出现，手机端不渲染。
- * 状态优先写 URL，便于分享到具体评审场景；不参与真实业务流程。
+ * 状态写入 URL 供当前页联动，重新进入页面会恢复默认；不参与真实业务流程。
  */
 export function ReviewStatePanel() {
   const { pathname } = useLocation()
@@ -42,24 +42,17 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  /** 恢复默认：当前页回到默认态，同时清空其他页面残留的评审状态 */
+  /** 恢复默认：当前页回到默认态，并清掉地址栏残留的评审参数 */
   const resetAll = () => {
     reset()
-    try {
-      Object.keys(sessionStorage)
-        .filter((key) => key.startsWith('review-state:'))
-        .forEach((key) => sessionStorage.removeItem(key))
-    } catch {
-      // 存储不可用时只重置当前页
-    }
     const next = new URLSearchParams(searchParams)
     Array.from(next.keys())
-      .filter((key) => key.startsWith('rv_') || key === 'sheet' || key === 'state')
+      .filter((key) => key.startsWith('rv_'))
       .forEach((key) => next.delete(key))
     setSearchParams(next, { replace: true })
   }
   const [open, setOpen] = useState(() =>
-    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1400px)').matches,
+    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1250px)').matches,
   )
 
   if (!isDesktop || groups.length === 0) return null
@@ -89,9 +82,9 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
         : `已调整 ${activeGroups.length} 项`
 
   return (
-    <div className="fixed left-[356px] top-1/2 z-50 hidden -translate-y-1/2 min-[1250px]:block">
+    <div className="fixed right-4 bottom-4 z-50 hidden min-[900px]:block min-[1250px]:left-[356px] min-[1250px]:right-auto min-[1250px]:top-1/2 min-[1250px]:bottom-auto min-[1250px]:-translate-y-1/2">
       {open ? (
-        <section className="w-60 rounded-lg bg-card p-3 shadow-lg ring-1 ring-border-subtle">
+        <section className="max-h-[70vh] w-60 overflow-y-auto rounded-lg bg-card p-3 shadow-lg ring-1 ring-border-subtle">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-caption-strong text-foreground">
               <SlidersHorizontal size={14} className="text-primary" aria-hidden="true" />

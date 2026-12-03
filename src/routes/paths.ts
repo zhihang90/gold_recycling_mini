@@ -16,37 +16,14 @@ export function routePath(id: RouteId): string {
  */
 export const paths = {
   home: routePath('home'),
-  market: routePath('market'),
-  marketNewsList: routePath('market.news'),
-  marketNewsDetail: routePath('market.newsDetail'),
   buy: routePath('buy'),
-  buyDetail: routePath('buy.detail'),
   cart: routePath('cart'),
   checkout: routePath('checkout'),
   checkoutSuccess: routePath('checkout.success'),
-  enterpriseOrders: routePath('orders.enterprise'),
   orders: routePath('orders'),
-  orderDetail: routePath('orders.detail'),
   messages: routePath('messages'),
-  messageDetail: routePath('messages.detail'),
-  orderBuy: {
-    pendingPayment: routePath('orders.buy.pendingPayment'),
-    pendingShipment: routePath('orders.buy.pendingShipment'),
-    pendingReceipt: routePath('orders.buy.pendingReceipt'),
-    completed: routePath('orders.buy.completed'),
-    afterSale: routePath('orders.buy.afterSale'),
-    cancelled: routePath('orders.buy.cancelled'),
-  },
   orderRecycle: {
     review: routePath('orders.recycle.review'),
-    pendingShip: routePath('orders.recycle.pendingShip'),
-    pendingReceipt: routePath('orders.recycle.pendingReceipt'),
-    testing: routePath('orders.recycle.testing'),
-    pendingConfirm: routePath('orders.recycle.pendingConfirm'),
-    pendingPayment: routePath('orders.recycle.pendingPayment'),
-    completed: routePath('orders.recycle.completed'),
-    cancelled: routePath('orders.recycle.cancelled'),
-    closed: routePath('orders.recycle.closed'),
   },
   me: routePath('me'),
   meProfile: routePath('me.profile'),
@@ -83,17 +60,6 @@ export const paths = {
   ship: {
     addresses: routePath('ship.addresses'),
     addressForm: routePath('ship.addressForm'),
-  },
-  guide: {
-    common: routePath('guide.common'),
-    form: routePath('guide.form'),
-    feedback: routePath('guide.feedback'),
-    display: routePath('guide.display'),
-    quote: routePath('guide.quote'),
-    assay: routePath('guide.assay'),
-    order: routePath('guide.order'),
-    trade: routePath('guide.trade'),
-    states: routePath('guide.states'),
   },
 }
 
@@ -133,8 +99,3 @@ export function messageDetailPath(id: string) {
   return routePath('messages.detail').replace(':id', id)
 }
 
-/** 发票抬头编辑/新增页路径：可选携带票种查询参数 */
-export function titleFormPath(titleId: string, type?: string) {
-  const base = routePath('me.invoices.titleEdit').replace(':titleId', titleId)
-  return type ? `${base}?type=${type}` : base
-}

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Card, EnterpriseKycStepPage } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
 import { MOCK_ENTERPRISE_KYC } from '@/mocks/member'
-import { paths, routePath } from '@/routes/paths'
+import { routePath } from '@/routes/paths'
 
 /** 企业认证结果页：静态成功页，直接进入即展示全部步骤完成。 */
 export function EnterpriseKycStatusPage() {
@@ -42,7 +42,7 @@ export function EnterpriseKycStatusPage() {
         <Button block onClick={() => navigate(routePath('buy.enterprise'))}>
           去买金
         </Button>
-        <Button block variant="secondary" onClick={() => navigate(paths.me)}>
+        <Button block variant="secondary" onClick={() => navigate(routePath('me.enterpriseHome'))}>
           返回我的
         </Button>
       </div>

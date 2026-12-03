@@ -27,6 +27,7 @@ export function CountdownBar({
   format = 'clock',
   tone = 'warning',
   onEnd,
+  plain = false,
   className,
 }: {
   deadline: number
@@ -37,6 +38,8 @@ export function CountdownBar({
   format?: 'clock' | 'seconds'
   tone?: 'warning' | 'danger'
   onEnd?: () => void
+  /** 纯文本模式：去掉底色/描边/内边距与图标，用于和按钮挤在同一行 */
+  plain?: boolean
   className?: string
 }) {
   const [remaining, setRemaining] = useState(() => Math.max(0, deadline - Date.now()))
@@ -59,6 +62,30 @@ export function CountdownBar({
     return () => window.clearInterval(timer)
   }, [deadline])
 
+  const content = text ? (
+    text(formatRemaining(remaining, format))
+  ) : (
+    <>
+      {prefix} <span className="tabular">{formatRemaining(remaining, format)}</span>
+    </>
+  )
+
+  if (plain) {
+    return (
+      <div
+        role="timer"
+        aria-live="off"
+        className={cn(
+          'text-caption',
+          tone === 'danger' ? 'text-destructive' : 'text-warning',
+          className,
+        )}
+      >
+        {content}
+      </div>
+    )
+  }
+
   return (
     <div
       role="timer"
@@ -72,15 +99,7 @@ export function CountdownBar({
       )}
     >
       <Clock size={16} className="shrink-0" />
-      <span className="text-body-strong">
-        {text ? (
-          text(formatRemaining(remaining, format))
-        ) : (
-          <>
-            {prefix} <span className="tabular">{formatRemaining(remaining, format)}</span>
-          </>
-        )}
-      </span>
+      <span className="text-body-strong">{content}</span>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-export type TimelineState = 'done' | 'current' | 'pending'
+type TimelineState = 'done' | 'current' | 'pending'
 
 export type TimelineItem = {
   key: string

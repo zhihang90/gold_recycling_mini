@@ -48,7 +48,7 @@ export function RealNameAuthFacePage() {
         markPendingRealNameFaceVerified()
 
         setStage('success')
-        setToast('人脸识别成功')
+        setToast('已通过')
         if (!isDesktop) at(() => navigate(esignPath, { replace: true }), 1400)
       } catch (err) {
         setToast(err instanceof Error ? err.message : '认证失败，请重试')

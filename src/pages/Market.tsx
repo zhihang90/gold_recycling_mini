@@ -25,6 +25,7 @@ import {
   TREND_RANGES,
   WATCH_LIMIT,
   buildTrendSeries,
+  clearPriceSubscription,
   clearWatchlist,
   defaultTargetPrice,
   getLivePrice,
@@ -136,6 +137,8 @@ function QuoteView({
   const [manageOpen, setManageOpen] = useState(false)
   const [subscribeOpen, setSubscribeOpen] = useState(false)
   const [subscription, setSubscription] = useState(() => readPriceSubscription())
+  /** 评审态的「已触发」记录删除后本地隐藏，便于演示重新订阅 */
+  const [triggeredDismissed, setTriggeredDismissed] = useState(false)
   const [gate, setGate] = useState<'login' | 'verify' | null>(null)
   const [member] = useState(() => readMember())
   /** 企业身份走企业买金，行情页不展示零售买金卡 */
@@ -165,12 +168,20 @@ function QuoteView({
       : reviewValues.verify === 'personal'
         ? true
         : isMemberVerified(member))
+  const reviewSubscription = reviewValues.subscription ?? 'auto'
+  /** 评审态演示「提醒已触发」；删除记录后隐藏并允许重新订阅 */
+  const triggered =
+    loggedIn && verified && reviewSubscription === 'triggered' && !triggeredDismissed
+  useEffect(() => {
+    setTriggeredDismissed(false)
+  }, [reviewSubscription])
   const subscribed =
+    !triggered &&
     loggedIn &&
     verified &&
-    (reviewValues.subscription === 'none'
+    (reviewSubscription === 'none'
       ? false
-      : reviewValues.subscription === 'subscribed'
+      : reviewSubscription === 'subscribed'
         ? true
         : Boolean(subscription))
   const targetPrice = subscription?.targetPrice ?? defaultTargetPrice(getLivePrice('au9999'))
@@ -237,22 +248,49 @@ function QuoteView({
         )}
 
         {/* 订阅提醒：单行不换行，已订阅时展示目标价与「已订阅」按钮 */}
-        <div className="flex items-center gap-2 rounded-lg bg-gold-50 px-3 py-2">
-          <p className="min-w-0 flex-1 truncate text-caption text-foreground">
-            {subscribed ? (
-              <>
-                已开启金价提醒，提醒价
+        {triggered ? (
+          <div className="rounded-lg bg-gold-50 px-3 py-2">
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate text-caption text-foreground">
+                金价提醒已触发，目标价
                 <span className="tabular text-gold-700">{targetPrice.toFixed(2)}</span>
                 元/克。
-              </>
-            ) : (
-              '金价波动，开启提醒不错过关键行情。'
-            )}
-          </p>
-          <Button variant="secondary" size="sm" className="shrink-0" onClick={openSubscribe}>
-            {subscribed ? '已订阅' : '订阅提醒'}
-          </Button>
-        </div>
+              </p>
+              <Button
+                variant="tertiary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  clearPriceSubscription()
+                  setSubscription(null)
+                  setTriggeredDismissed(true)
+                }}
+              >
+                删除记录
+              </Button>
+            </div>
+            <p className="mt-1 text-caption text-muted-foreground">
+              记录保留 7 天，删除后可重新订阅。
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-lg bg-gold-50 px-3 py-2">
+            <p className="min-w-0 flex-1 truncate text-caption text-foreground">
+              {subscribed ? (
+                <>
+                  已开启金价提醒，提醒价
+                  <span className="tabular text-gold-700">{targetPrice.toFixed(2)}</span>
+                  元/克。
+                </>
+              ) : (
+                '金价波动，开启提醒不错过关键行情。'
+              )}
+            </p>
+            <Button variant="secondary" size="sm" className="shrink-0" onClick={openSubscribe}>
+              {subscribed ? '已订阅' : '订阅提醒'}
+            </Button>
+          </div>
+        )}
 
         {/* 金价走势：国内 / 国际可展开分时走势 */}
         <PriceTrendCard statusText={enterprise ? `${dateStr} ${statusLabel}` : undefined} enterprise={enterprise} />
@@ -714,7 +752,7 @@ function TradeCard({
   return (
     <Card padding="md" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-card-title text-foreground">宏恩泽 · 投资金</p>
+        <p className="text-card-title text-foreground">金亥 · 投资金</p>
         <span className="shrink-0 rounded-sm bg-gold-50 px-1.5 py-0.5 text-micro text-gold-800 ring-1 ring-gold-200">
           实时报价
         </span>

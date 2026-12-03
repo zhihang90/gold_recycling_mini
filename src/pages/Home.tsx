@@ -62,7 +62,7 @@ const ENTERPRISE_FEE_ITEMS = FEE_ITEMS.map((item) =>
   item.label === '运费'
     ? {
         label: '交付方式',
-        desc: '前往宏恩泽服务点自提，快递邮寄（客户自行承担运保费）',
+        desc: '前往金亥服务点自提，快递邮寄（客户自行承担运保费）',
         value: '',
       }
     : item,
@@ -93,7 +93,7 @@ const ENTERPRISE_NOTES = [
   '交易时间：与上海黄金交易所时间同步；',
   '交易限制：100克起步，最小加减幅度：100克',
   '付款流程：先在钱包中预付款项，下单生效及从钱包余额进行结算扣款；',
-  '交付方式：前往宏恩泽服务点自提，快递邮寄（客户自行承担运保费）；',
+  '交付方式：前往金亥服务点自提，快递邮寄（客户自行承担运保费）；',
   '有任何疑问，请及时联系在线客服或致电4000-60-60-62',
 ]
 
@@ -307,14 +307,16 @@ export function BuyFlowCard({ variant }: { variant: 'individual' | 'enterprise' 
 
   return (
     <Card padding="md" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {enterprise ? (
         <h2 className="text-card-title text-foreground">买金流程</h2>
-        <span className="text-caption text-subtle-foreground">
-          {enterprise
-            ? '完成企业认证后按克重下单，钱包支付后前往服务点自提'
-            : '完成实名认证后选购金条，顺丰寄送到家'}
-        </span>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h2 className="text-card-title text-foreground">买金流程</h2>
+          <span className="text-caption text-subtle-foreground">
+            完成实名认证后选购金条，顺丰寄送到家
+          </span>
+        </div>
+      )}
       <ol className="relative flex items-start">
         <span
           aria-hidden="true"

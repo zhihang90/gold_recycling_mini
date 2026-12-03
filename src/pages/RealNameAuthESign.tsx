@@ -252,7 +252,7 @@ export function RealNameAuthESignPage() {
                     onClick={() => {
                       setCountdown(60)
                       setCodeError('')
-                      setToast('验证码已发送')
+                      setToast('已发送')
                     }}
                   >
                     获取验证码
