@@ -188,7 +188,7 @@ function QuoteView({
   const riskAcked =
     reviewValues.risk === 'pending' ? false : reviewValues.risk === 'acked' ? true : riskAckedReal
 
-  /** 订阅入口：未登录先引导登录，已登录未实名先引导实名 */
+  /** 订阅入口：未登录先引导登录，已登录未完成认证先引导认证 */
   const openSubscribe = () => {
     if (!loggedIn) {
       setGate('login')
@@ -346,13 +346,15 @@ function QuoteView({
 
       <ConfirmDialog
         open={gate === 'verify'}
-        title="请先完成实名认证"
-        description="根据监管要求，订阅金价提醒前需完成实名认证。"
-        confirmText="去实名认证"
+        title="请先完成认证"
+        description="根据监管要求，订阅金价提醒前需完成个人实名或企业认证。"
+        confirmText="去认证"
         cancelText="暂不"
         onConfirm={() => {
           setGate(null)
-          navigate(paths.meAuthType)
+          if (member?.customerType === 'enterprise') navigate(paths.meEnterpriseAuth)
+          else if (member?.customerType === 'individual') navigate(paths.meAuth)
+          else navigate(paths.meAuthType)
         }}
         onClose={() => setGate(null)}
       />

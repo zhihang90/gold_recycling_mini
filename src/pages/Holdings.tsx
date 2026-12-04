@@ -146,7 +146,7 @@ export function HoldingsPage() {
         <div className="space-y-2.5 text-body leading-relaxed text-muted-foreground">
           <p>预估总价 = 总克重 × 上金所实时金价，金价刷新时同步更新。</p>
           <p>预估收益 = 预估总价 − 购入总价，仅作持仓参考，不代表实际成交。</p>
-          <p>该金额为持仓参考市值，需变现（回收或卖出）后到账，不能直接提现。</p>
+          <p>该金额为持仓参考市值，需变现后到账，不能直接提现。</p>
         </div>
       </BottomSheet>
     </DetailPage>

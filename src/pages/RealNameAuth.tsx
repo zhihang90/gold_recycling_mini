@@ -19,6 +19,7 @@ import {
   DEMO_REAL_NAME,
 } from '@/mocks/member'
 import { paths } from '@/routes/paths'
+import { useReviewState } from '@/lib/useReviewState'
 
 const DEMO_PHONE = '13800138000'
 
@@ -35,6 +36,8 @@ export function RealNameAuthPage() {
   const isDemo = member?.phone === DEMO_PHONE
   // 演示用户且还未通过 → 展示预填；已通过则回显实际值
   const prefill = isDemo && !saved?.verifiedAt ? DEMO_REAL_NAME : undefined
+  const review = useReviewState('me.auth')
+  const submitResult = review.values.submit ?? 'normal'
 
   const [toast, setToast] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -66,7 +69,14 @@ export function RealNameAuthPage() {
       idNo: /^\d{17}[\dXx]$/.test(idNo.trim()) ? undefined : '请输入正确的 18 位身份证号',
     }
     setErrors(next)
-    if (Object.values(next).some(Boolean)) return
+    if (Object.values(next).some(Boolean)) {
+      setToast('请检查姓名与身份证号后重新提交')
+      return
+    }
+    if (submitResult === 'fail') {
+      setToast('提交失败，请稍后重试')
+      return
+    }
     setSubmitting(true)
     window.setTimeout(() => {
       if (!readMember()) saveMember(DEMO_PHONE)

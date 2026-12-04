@@ -13,7 +13,6 @@ import { Bot, ChevronRight, Headset, Image as ImageIcon, Send } from 'lucide-rea
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { findProduct } from '@/mocks/goldShop'
-import { DEMO_RECYCLE_ORDERS, RECYCLE_STATUS_LABEL } from '@/mocks/recycleOrders'
 import { SALES_STATUS_LABEL, findSalesOrder, salesTotal } from '@/mocks/salesOrders'
 import {
   SUPPORT_QUICK_QUESTIONS,
@@ -30,7 +29,7 @@ import {
   type SupportOrderRef,
   type SupportSession,
 } from '@/mocks/support'
-import { orderDetailPath, recycleOrderDetailPath, routePath } from '@/routes/paths'
+import { orderDetailPath, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
 
 type ChatMode = 'live' | 'demo'
@@ -39,19 +38,6 @@ type ChatMode = 'live' | 'demo'
 function resolveOrderRef(params: URLSearchParams): SupportOrderRef | undefined {
   const orderId = params.get('orderId')
   if (!orderId) return undefined
-
-  if (params.get('kind') === 'recycle') {
-    const order = DEMO_RECYCLE_ORDERS.find((item) => item.id === orderId)
-    if (!order) return undefined
-    return {
-      kind: 'recycle',
-      id: order.id,
-      title: `${order.category} ${order.weight}`,
-      status: RECYCLE_STATUS_LABEL[order.status],
-      statusKey: order.status,
-      amount: order.estimate,
-    }
-  }
 
   const order = findSalesOrder(orderId)
   if (!order) return undefined
@@ -263,10 +249,7 @@ export function SupportChatPage() {
         ? 'bg-ink-400'
         : 'bg-success'
 
-  const orderLink = (order: SupportOrderRef) =>
-    order.kind === 'recycle'
-      ? recycleOrderDetailPath(order.statusKey ?? 'review')
-      : orderDetailPath(order.id)
+  const orderLink = (order: SupportOrderRef) => orderDetailPath(order.id)
 
   const footer = (
     <div className="flex items-end gap-2">

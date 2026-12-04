@@ -298,14 +298,7 @@ export function BuyDetailPage() {
                       黄金行情可能波动，提交前请核对价格；订单金额以提交时页面确认为准。
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-body-strong text-foreground">销售价与回收价</dt>
-                    <dd className="mt-1 text-body text-muted-foreground">
-                      销售价包含工艺与配套服务等成本，不等同于原料金价或回收价；回售需另行检测与报价。
-                    </dd>
-                  </div>
                 </dl>
-                <TextLink onClick={() => navigate(paths.quote)}>查看今天的回收价</TextLink>
               </div>
             ) : null}
           </div>

@@ -12,10 +12,11 @@ import { loginRedirectState, paths } from '@/routes/paths'
  * 路由跳转规则：
  * - 未登录 → 引导登录
  * - 已选择个人认证 → 提示不可变更，不能进入企业流程
- * - 已提交或已通过企业认证 → /me/kyc/status
- * - 已驳回 → 回到第 1 步修改资料
- * - 其他 → 跳到第一个未完成步骤（base-info → face → bank-account → bank-verify）
- * 打款验证完成后自动提交，第 5 个节点“提交成功”仅作结果展示。
+ * - 已提交、初审中、待打款验证 → /me/enterprise/bank-verify（审核进度与打款验证）
+ * - 已认证 → /me/kyc/status
+ * - 已驳回 → 按驳回问题类别回到企业信息页或对公账户页修改
+ * - 其他 → 跳到第一个未完成步骤（base-info → bank-account → bank-verify）
+ * 对公账户提交审核后进入初审，初审通过后才进入打款验证。
  * 一个账号只能选择个人或企业其中一种认证类型。
  */
 export function EnterpriseAuthPage() {
@@ -42,26 +43,28 @@ export function EnterpriseAuthPage() {
   }
 
   // 评审直出：不因已选个人认证拦截，直接进入当前应展示的企业流程步骤
-  // 已提交审核 → 跳到状态页
-  if (submitted && submitted !== 'rejected') {
+  // 已认证通过 → 状态页
+  if (submitted === 'passed') {
     return <Navigate to={paths.meKycStatus} replace />
   }
 
-  // 已认证通过 → 跳转
-  if (member?.customerType === 'enterprise' && member.kycStatus === 'passed') {
-    return <Navigate to={paths.meKycStatus} replace />
-  }
-
-  // 已驳回 → 回第 1 步修改资料后重新提交
+  // 已驳回 → 按驳回问题类别回到企业信息页或对公账户页修改；默认回企业信息页
   if (submitted === 'rejected') {
-    return <Navigate to={paths.meEnterpriseStepBaseInfo} replace />
+    const categories = member?.kycRejectCategories ?? []
+    const target =
+      categories.length === 1 && categories[0] === 'bank'
+        ? paths.meEnterpriseStepBank
+        : paths.meEnterpriseStepBaseInfo
+    return <Navigate to={target} replace />
   }
 
-  // 跳到第一个未完成步骤；前 4 步都完成但尚未提交时，回到第 4 步自动提交
-  const nextKey = findNextStep(draft)
-  if (nextKey === 'submit') {
+  // 已提交（待初审 / 初审中 / 待打款验证）→ 打款验证页展示审核进度
+  if (submitted === 'pending' || submitted === 'reviewing' || submitted === 'pending-bank') {
     return <Navigate to={paths.meEnterpriseBankVerify} replace />
   }
+
+  // 草稿 / 未开始 → 跳到第一个未完成步骤
+  const nextKey = findNextStep(draft)
   const target = ENTERPRISE_KYC_STEPS.find((s) => s.key === nextKey)!
   return <Navigate to={target.path} replace />
 }

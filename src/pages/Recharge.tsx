@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Copy } from 'lucide-react'
 
 import { Button, Card, Chip, ChipRow, DetailPage, InlineNotice, KeyValueRow, Toast } from '@/components'
+import { readMember } from '@/mocks/member'
 import {
   RECHARGE_PAYEE,
   RECHARGE_RULES,
@@ -21,6 +22,8 @@ export function RechargePage() {
 
   const [amount, setAmount] = useState('1000')
   const [toast, setToast] = useState<string | null>(null)
+  /** 企业钱包走对公转账，充值到账与提现规则与个人一致 */
+  const isEnterprise = readMember()?.customerType === 'enterprise'
   const review = useReviewState('me.recharge')
 
   // 桌面评审：直接展示空值 / 非法 / 超限金额
@@ -138,7 +141,9 @@ export function RechargePage() {
         </Card>
 
         <InlineNotice tone="info" title="转账须知">
-          请使用本人同名银行卡转账，收款账号与金额须与页面一致；7×24 可转账，通常 5 分钟内到账。今日充值的本金，次日 00:00 后可提现。
+          {isEnterprise
+            ? '请使用企业对公账户转账，收款账号与金额须与页面一致；7×24 可转账，通常 5 分钟内到账，到账后可随时提现。'
+            : '请使用本人同名银行卡转账，收款账号与金额须与页面一致；7×24 可转账，通常 5 分钟内到账，到账后可随时提现。'}
         </InlineNotice>
 
         <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />

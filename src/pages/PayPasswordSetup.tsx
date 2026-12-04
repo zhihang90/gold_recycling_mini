@@ -89,18 +89,24 @@ export function PayPasswordSetupPage() {
   }
 
   if (!authenticated) {
+    const identity = getAuthSummary(readMember()).identity
+    const goAuth = () => {
+      if (identity === 'enterprise') navigate(paths.meEnterpriseAuth)
+      else if (identity === 'individual') navigate(paths.meAuth)
+      else navigate(paths.meAuthType)
+    }
     return (
       <DetailPage title="支付密码" onBack={() => navigate(-1)} contentClassName="space-y-3">
         <Card className="flex flex-col items-center gap-3 px-4 py-8 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-warning/10">
             <ShieldAlert size={24} className="text-warning" aria-hidden="true" />
           </span>
-          <p className="text-body-strong text-foreground">需先完成实名认证</p>
+          <p className="text-body-strong text-foreground">需先完成认证</p>
           <p className="text-caption text-muted-foreground">
-            实名认证通过后钱包自动开通，即可设置支付密码。
+            个人实名或企业认证通过后钱包自动开通，即可设置支付密码。
           </p>
-          <Button block onClick={() => navigate(paths.meAuthType)}>
-            去实名认证
+          <Button block onClick={goAuth}>
+            去认证
           </Button>
         </Card>
       </DetailPage>

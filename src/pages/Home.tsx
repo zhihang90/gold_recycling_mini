@@ -21,12 +21,11 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Button,
   Card,
-  GoldRecycleCard,
   GoldTrendCard,
   PlatformQualificationsCard,
   TabPage,
 } from '@/components'
-import { useFeatures, useIdentity } from '@/lib/features'
+import { useIdentity } from '@/lib/features'
 import { useDialogGuard } from '@/lib/useDialogGuard'
 import { useReviewState } from '@/lib/useReviewState'
 import { cn } from '@/lib/utils'
@@ -201,7 +200,7 @@ export function PublicityCard({ variant }: { variant: 'individual' | 'enterprise
 
 /**
  * 首页：会员资质横幅 + 金价看板 + 平台资质 + 平台公示。
- * 金价看板的行动按钮即回收入口；浏览与估价不需要登录。
+ * 金价看板展示实时行情，行动按钮直达买金；浏览行情不需要登录。
  * 企业账号没有首页，进入时直接落到企业行情。
  */
 export function HomePage() {
@@ -216,7 +215,6 @@ export function HomePage() {
 function HomeScreen() {
   const navigate = useNavigate()
   const [riskOpen, setRiskOpen] = useState(false)
-  const features = useFeatures()
 
   return (
     <TabPage>
@@ -273,7 +271,6 @@ function HomeScreen() {
 
       <BuyFlowCard variant="individual" />
       <HoldingsSnapshotCard />
-      {features.recycle ? <GoldRecycleCard /> : null}
       <PublicityCard variant="individual" />
       <PlatformQualificationsCard />
 

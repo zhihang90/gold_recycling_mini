@@ -10,10 +10,10 @@ import { useWalletBalance } from '@/mocks/wallet'
 import { paths } from '@/routes/paths'
 
 /**
- * 我的钱包：账户余额 + 充值/提现入口 + 钱包相关资金流水。
+ * 我的钱包：账户余额 + 充值/提现入口（个人与企业一致）+ 钱包相关资金流水。
  * 从「我的」页面或资产概览卡的余额区进入。
  * 资金流水仅展示钱包账户余额的变动：充值入账、提现扣款、售后退款、钱包购金扣款；
- * 第三方支付购金、回收到账属于资产侧，不在此展示。
+ * 第三方支付购金属于资产侧，不在此展示。
  */
 const WALLET_LEDGER_SCENES = ['recharge', 'withdraw', 'refund', 'wallet-pay'] as const
 type WalletLedgerScene = (typeof WALLET_LEDGER_SCENES)[number]
@@ -199,8 +199,8 @@ export function WalletPage() {
         }
       >
         <div className="space-y-2.5 text-body leading-relaxed text-muted-foreground">
-          <p>账户余额可用于购金，也可直接提现到绑定银行卡。</p>
-          <p>可提现余额需等待充值本金满 D+1 方可支取；提现中的金额暂冻结。</p>
+          <p>账户余额可用于购金，也可直接提现到已绑定的收款账户。</p>
+          <p>账户余额可随时提现；提现中的金额暂冻结。</p>
           <p>实物黄金持仓市值在「我的存金」查看，需变现后才会转为账户余额。</p>
         </div>
       </BottomSheet>

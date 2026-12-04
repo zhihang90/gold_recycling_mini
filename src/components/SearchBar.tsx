@@ -2,7 +2,7 @@ import { Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function SearchBar({
-  placeholder = '搜索品类或回收单号',
+  placeholder = '搜索品类或订单号',
   value,
   onChange,
   onClick,

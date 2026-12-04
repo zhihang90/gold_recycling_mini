@@ -108,7 +108,7 @@ export function RechargeDetailPage() {
 
       {pending ? (
         <InlineNotice tone="warning">
-          到账时间受银行通道影响，运营核实后将自动入账，无需手动操作；可稍后刷新或联系客服协助核对。
+          到账时间受银行通道影响，请稍后刷新查询；如已转账但未到账，请联系在线客服协助核对。
         </InlineNotice>
       ) : null}
 

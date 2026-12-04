@@ -7,11 +7,10 @@ import { readSession, writeSession } from './storage'
  * 原型只做用户端，不接真实 IM；会话态放 sessionStorage。
  */
 
-export type SupportCategory = 'recycle' | 'buy' | 'payment' | 'account' | 'afterSale'
+export type SupportCategory = 'buy' | 'payment' | 'account' | 'afterSale'
 
 export const SUPPORT_CATEGORIES: { value: SupportCategory | 'all'; label: string }[] = [
   { value: 'all', label: '全部' },
-  { value: 'recycle', label: '回收服务' },
   { value: 'buy', label: '买金订单' },
   { value: 'payment', label: '支付开票' },
   { value: 'account', label: '账户认证' },
@@ -30,53 +29,6 @@ interface SupportFaq {
 }
 
 export const SUPPORT_FAQS: SupportFaq[] = [
-  {
-    id: 'recycle-flow',
-    category: 'recycle',
-    question: '回收流程是怎样的？',
-    answer:
-      '在线估价并提交回收单 → 顺丰上门取件或到店回收 → 检测中心称重检测 → 确认终价 → 打款到收款账户。全程进度可在订单详情查看。',
-    keywords: ['回收流程', '怎么回收', '回收步骤', '如何回收'],
-    hot: true,
-  },
-  {
-    id: 'recycle-duration',
-    category: 'recycle',
-    question: '检测需要多久？',
-    answer:
-      '检测中心签收后 1 个工作日内完成称重与成色检测，检测过程全程直播；您确认终价后当天发起打款。',
-    keywords: ['检测多久', '检测时间', '检测需要', '多久出结果'],
-    hot: true,
-  },
-  {
-    id: 'recycle-estimate',
-    category: 'recycle',
-    question: '预估价就是最终到账金额吗？',
-    answer: '不是。预估价按实时金价估算，最终以实物检测的克重、成色和您确认的报价为准。',
-    keywords: ['预估价', '最终金额', '最终到账', '估价准确'],
-  },
-  {
-    id: 'recycle-reject',
-    category: 'recycle',
-    question: '不接受报价怎么办？',
-    answer: '可以选择原物退回，退回运费由平台承担；如对检测结果有疑问，也可以申请复检。',
-    keywords: ['不接受报价', '不卖', '退回', '复检'],
-  },
-  {
-    id: 'recycle-invoice',
-    category: 'recycle',
-    question: '没有发票可以回收吗？',
-    answer:
-      '可以。发票不是必备材料，随件附上购买凭证或质检证书能加快核验；物品来源须符合国家相关规定。',
-    keywords: ['没有发票', '购买凭证', '来源'],
-  },
-  {
-    id: 'recycle-insurance',
-    category: 'recycle',
-    question: '寄件需要保价吗？',
-    answer: '建议使用顺丰并保价寄出。平台已为用户寄件投保，运输过程中的丢损按保价金额理赔。',
-    keywords: ['保价', '寄件', '顺丰', '丢件'],
-  },
   {
     id: 'buy-ship',
     category: 'buy',
@@ -176,7 +128,7 @@ type SupportStage = 'bot' | 'queue' | 'agent' | 'closed'
 type SupportServedBy = 'bot' | 'agent'
 
 export interface SupportOrderRef {
-  kind: 'sales' | 'recycle'
+  kind: 'sales'
   id: string
   title: string
   status: string
@@ -219,12 +171,11 @@ export const SUPPORT_RATE_TAGS = ['响应速度', '服务态度', '专业程度'
 export const SUPPORT_QUICK_QUESTIONS = [
   '订单什么时候发货？',
   '怎么修改收货地址？',
-  '回收检测需要多久？',
   '发票怎么开具？',
 ]
 
 const GREETING =
-  '您好，我是智能客服小安，很高兴为您服务。请问有什么可以帮您？也可以直接描述订单或回收问题。'
+  '您好，我是智能客服小安，很高兴为您服务。请问有什么可以帮您？也可以直接描述订单问题。'
 
 const FALLBACK =
   '抱歉，这个问题我暂时没有找到标准答案。您可以换个说法，或点击下方「转人工客服」由人工客服为您处理。'
@@ -373,9 +324,6 @@ export function agentReply(text: string, session: SupportSession): string {
   }
   if (/发票|开票/.test(text)) {
     return '可以开票。开票购买方信息将按您的实名认证信息自动带出，电子发票会在 1 个工作日内发到您的邮箱。'
-  }
-  if (/报价|终价|检测|克重/.test(text)) {
-    return '终价以检测中心的称重与成色结果为准，确认前不会自动成交。您可以在订单详情查看检测进度。'
   }
   return '收到，我这边先为您核实，请稍等 1–2 分钟；有结果会第一时间在本会话回复您。'
 }

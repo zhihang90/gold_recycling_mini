@@ -13,22 +13,20 @@ import {
 import { routePath } from '@/routes/paths'
 
 /**
- * 企业 KYC 流程：4 个业务步骤 + 1 个结果节点
- *   ① 企业基本信息（OCR + 证件）→
- *   ② 人脸识别（独立路由 /me/enterprise/face）→
- *   ③ 对公账户填写 →
- *   ④ 对公打款验证 → 完成后自动提交
- *   ⑤ 认证成功（结果节点，不是表单步骤）
+ * 企业 KYC 流程：3 个业务步骤 + 1 个结果节点
+ *   ① 企业基本信息（OCR + 证件 + 半屏人脸识别）→
+ *   ② 对公账户填写 → 提交审核后进入打款验证页（先展示审核进度）→
+ *   ③ 运营初审通过并打款后，回填金额完成打款验证 →
+ *   ④ 认证成功（结果节点，不是表单步骤）
  *
- * 注：step ② 人脸识别 已有独立路由 /me/enterprise/face（EnterpriseFaceVerify），
- *     与个人实名人脸页 /me/auth/face 分离，避免路由与状态耦合。
+ * 用户侧不再单列「提交初审」节点：提交动作发生在对公账户页，
+ * 审核进度与打款验证统一落在打款验证页。
  */
 export const ENTERPRISE_KYC_STEPS = [
   { key: 'base-info', title: '企业信息', path: routePath('me.enterprise.base-info') },
-  { key: 'face', title: '人脸识别', path: routePath('me.enterprise.face') },
   { key: 'bank-account', title: '对公账户', path: routePath('me.enterprise.bank') },
   { key: 'bank-verify', title: '打款验证', path: routePath('me.enterprise.bankVerify') },
-  { key: 'submit', title: '认证成功', path: routePath('me.enterprise.status') },
+  { key: 'complete', title: '认证成功', path: routePath('me.enterprise.status') },
 ] as const
 
 export type EnterpriseStepKey = (typeof ENTERPRISE_KYC_STEPS)[number]['key']
@@ -48,13 +46,10 @@ function validateBaseInfo(data: EnterpriseKyc): boolean {
     // 法人证件材料
     l.idFront.length > 0 &&
     l.idBack.length > 0 &&
-    l.holdPhoto.length > 0,
+    l.holdPhoto.length > 0 &&
+    // 人脸识别已并入本步骤
+    data.legal.faceVerified,
   )
-}
-
-/** 人脸识别独立步骤的校验（仅 validateStep 内部使用） */
-function validateFaceStep(data: EnterpriseKyc): boolean {
-  return !!data.legal.faceVerified
 }
 
 function validateBankAccount(data: EnterpriseKyc): boolean {
@@ -64,32 +59,26 @@ function validateBankAccount(data: EnterpriseKyc): boolean {
 function validateBankVerify(data: EnterpriseKyc): boolean {
   return data.bank.verifyStatus === 'verified'
 }
-function validateAgreements(data: EnterpriseKyc): boolean {
-  const a = data.agreements
-  return Boolean(a.customerId && a.aml && a.privacy)
-}
 
 function validateStep(step: EnterpriseStepKey, data: EnterpriseKyc): boolean {
   switch (step) {
     case 'base-info':
       return validateBaseInfo(data)
-    case 'face':
-      return validateFaceStep(data)
     case 'bank-account':
       return validateBankAccount(data)
     case 'bank-verify':
       return validateBankVerify(data)
-    case 'submit':
-      return validateAgreements(data)
+    case 'complete':
+      return false
   }
 }
 
-/** 哪个步骤第一个未完成 */
+/** 哪个步骤第一个未完成：资料齐全后进入打款验证页（审核中/待打款/待验证） */
 export function findNextStep(data: EnterpriseKyc): EnterpriseStepKey {
   for (const s of ENTERPRISE_KYC_STEPS) {
     if (!validateStep(s.key, data)) return s.key
   }
-  return 'submit' // 全部完成 → 停在提交页
+  return 'bank-verify'
 }
 
 /** 已完成步骤的 index 数组（0-based）：按顺序推进，前一步未完成时后续步骤不算完成 */
@@ -105,15 +94,13 @@ export function getCompletedIndices(data: EnterpriseKyc): number[] {
 /**
  * 共享 hook：管理企业 KYC 草稿的读写、保存、提交
  * @param options.seedMock 步骤页直接进入时用 mock 补齐空白区块，便于免填表预览；保存后才会写入草稿
- * @param options.forceEmpty 资料待识别演示路由使用：以空草稿初始化，不读取已保存的草稿
  */
-export function useEnterpriseKyc(options?: { seedMock?: boolean; forceEmpty?: boolean }) {
+export function useEnterpriseKyc(options?: { seedMock?: boolean }) {
   const member = readMember()
   const enterpriseStatus = getEnterpriseAuthStatus(member)
   const storedStatus =
     enterpriseStatus === 'unstarted' || enterpriseStatus === 'draft' ? null : enterpriseStatus
   const [draft, setDraft] = useState<EnterpriseKyc>(() => {
-    if (options?.forceEmpty) return emptyEnterpriseKyc()
     const stored = readEnterpriseKyc()
     return options?.seedMock ? withEnterpriseMock(stored) : (stored ?? emptyEnterpriseKyc())
   })

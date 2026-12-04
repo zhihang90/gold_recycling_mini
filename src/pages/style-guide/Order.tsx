@@ -35,7 +35,7 @@ const TIMELINE = [
   },
 ]
 
-/** 黄金回收 · 订单与状态域 */
+/** 订单与状态域 */
 export function OrderGuidePage() {
   const [deadline] = useState(() => Date.now() + 2 * 3600 * 1000 + 15 * 60 * 1000)
 

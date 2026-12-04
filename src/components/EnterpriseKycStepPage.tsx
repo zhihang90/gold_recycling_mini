@@ -17,6 +17,8 @@ interface EnterpriseKycStepPageProps {
   onBack?: () => void
   /** 缺省为“上一步 / 保存并下一步”；传 null 可关闭，传节点可整体覆写 */
   footer?: ReactNode | null
+  /** 默认底部主按钮文案，提交类页面可改为「提交认证」 */
+  nextLabel?: string
   /** 结果页使用：允许当前步骤也展示已完成勾选 */
   showCurrentCompleted?: boolean
 }
@@ -30,6 +32,7 @@ export function EnterpriseKycStepPage({
   onNext,
   onBack,
   footer,
+  nextLabel = '保存并下一步',
   showCurrentCompleted = false,
 }: EnterpriseKycStepPageProps) {
   const navigate = useNavigate()
@@ -61,7 +64,7 @@ export function EnterpriseKycStepPage({
         上一步
       </Button>
       <Button size="lg" className="flex-[2]" onClick={handleNext}>
-        保存并下一步
+        {nextLabel}
       </Button>
     </div>
   )

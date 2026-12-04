@@ -18,10 +18,6 @@ export const STORAGE_KEYS = {
   MEMBER: 'gold-recycling.member',
   /** 上次登录的普通账号手机号（用于左栏「当前账号」恢复） */
   LAST_USER_PHONE: 'gold-recycling.last-user-phone',
-  /** 回收预约表单草稿（离开页面后返回可恢复） */
-  QUOTE_DRAFT: 'gold-recycling.quote-draft',
-  /** 回收预约已选实物照片（base64 大对象，单独存放） */
-  QUOTE_DRAFT_PHOTOS: 'gold-recycling.quote-draft-photos',
   /** 确认订单表单草稿 */
   CHECKOUT_DRAFT: 'gold-recycling.checkout-draft',
   /** 确认订单现场快照（跳转实名认证前写入，返回时恢复） */

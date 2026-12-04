@@ -423,7 +423,7 @@ public/assets/products/p{NN}-wear.jpg     # 佩戴 / 细节图
 
 - 高度 44，`radius-sm 8`，底色 `paper`，边框 `line`；聚焦边框 `red-500` + 2px 8% 红外发光。
 - 字号 14；占位符 `ink-400`；错误文案 12 `danger-600`，置于框下 4px。
-- 手机号/身份证使用 `inputMode`；不得用 placeholder 代替 label。
+- 手机号/身份证使用 `inputMode`；
 
 ### 7.3 标签 / 徽章 Badge
 
@@ -518,7 +518,7 @@ public/assets/products/p{NN}-wear.jpg     # 佩戴 / 细节图
 - 定位：桌面评审辅助 UI，只服务页面跳转，**不属于产品界面规范**，不得进入正式页面或作为复用样式。
 - 字号 `text-label` 14/500；4 列网格（`grid-cols-4 gap-2`），侧栏宽 340；单项 `min-h-9`（36）、居中；所有独立路由都必须出现在菜单中。
 - 选中态：品牌红文字 + 浅红底。
-- 分组顺序：入口 · 估价 → 回收下单 → 买金 → 订单 → 账户 → 寄件 · 合同；动态路由用 `menuPath` 指向可用的示例页面。
+- 分组顺序：入口 · 买金 → 订单 → 账户 → 寄件 · 合同；动态路由用 `menuPath` 指向可用的示例页面。
 
 ### 7.16 轮播 Carousel
 
@@ -673,32 +673,3 @@ public/assets/products/p{NN}-wear.jpg     # 佩戴 / 细节图
 - 图片必须有 alt；装饰性图片 alt 为空。
 
 ---
-
-## 12. 规范依据与取值说明
-
-### 12.1 官方依据
-
-- 京东零售设计语言：设计原则、色彩、字体、圆角、阴影、图标、图像、动效原则/质感/编排/场景。https://jdrdl.jd.com/
-- 京东开放平台商品图规范：方主图必填，部分类目可选 3:4 长图。https://helpcenter.jd.com/vender/issue/1000-47826.html
-- 淘宝开放平台设计规范（2x）：模块内边距 8/16/24px；按钮文字 26–28px（≈13–14px@1x）。https://developer.alibaba.com/docs/doc.htm?treeId=775&articleId=118930&docType=1
-- 千牛设计体系字体规范：优先系统默认字体。https://developer.alibaba.com/docs/doc.htm?treeId=624&articleId=119060&docType=1
-- 微信小程序设计指南：常用字号 22/17/15/14/12pt；点击区约 7–9mm。https://developers.weixin.qq.com/miniprogram/design/
-- 微信适老化设计：文本 ≥14pt，点击焦点 ≥44×44pt。https://developers.weixin.qq.com/miniprogram/dev/platform-capabilities/cityservice/elderMedical-designstandards.html
-- Apple HIG：控件最小 44×44pt。https://developer.apple.com/design/human-interface-guidelines/accessibility/
-- Material Design：触控目标 ≥48×48dp，目标间 ≥8dp。https://m2.material.io/design/layout/applying-density.html
-- Material Tabs：可随内容滚出并吸顶。https://m2.material.io/components/tabs/android
-- Shopify 筛选 UX 指南：横向工具条与左侧栏的选择。https://shopify.dev/docs/storefronts/themes/navigation-search/filtering/storefront-filtering
-- 周大福商详参数结构：模号/款式/金重/成色/系列/计价方式/类型/材质/适用人群。https://m.ctfmall.com/pages/product/detail?productId=F147651
-- 周生生购物须知：货品保证单、全国专柜验货。https://cn.chowsangsang.com/faq/shopping-terms-conditions
-- CRD 官方商城：NGTC 证书、4C 选钻、免费刻字/终身保养。https://m.crd.cn/product/100247.html
-- 潮宏基天猫旗舰店：NGTC 证书、5D 硬金等参数字段。https://www.taobao.com/list/item/800644784218.htm
-
-### 12.2 取值说明（官方未给数值，按推断处理）
-
-1. **品牌红 hex**：官方只给 Pantone 485C，未给 hex；项目取 `#E1251B`，red 梯度与 gold 全系为项目推导。
-2. **16 号档位**：官方未列举，作为 14→21 之间的补充档。
-3. **12 号例外**：官方下限 14，本项目保留 12 给非关键辅助信息。
-4. **间距刻度**：官方无间距/栅格页，4px 刻度为推断。
-5. **圆角与阴影数值**：官方只给方法，`4/8/12/16` 与四级阴影为项目推导。
-6. **动效曲线**：官方为图示，未给 `cubic-bezier`，`--ease-*` 按临界阻尼与减速推导。
-7. **商品图主体占比**：官方送审口径约 60%；展示端取 55%–80%。

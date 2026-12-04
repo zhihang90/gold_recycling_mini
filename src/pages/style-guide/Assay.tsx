@@ -6,7 +6,7 @@ import { isSignificantDiff } from '@/lib/diff'
 import { ASSAY_IMAGES } from './data'
 import { GuideFooter, GuidePage, Section } from './shared'
 
-/** 黄金回收 · 检测与合规域 */
+/** 检测与合规域 */
 export function AssayGuidePage() {
   const [proofState, setProofState] = useState<PrerequisiteState>('pending')
   const [assayPreviewOpen, setAssayPreviewOpen] = useState(false)

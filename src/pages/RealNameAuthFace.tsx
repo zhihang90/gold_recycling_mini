@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ScanFace } from 'lucide-react'
+import { Check, ScanFace, X } from 'lucide-react'
 import { Button, PersonalKycStepPage, Toast } from '@/components'
 import { cn } from '@/lib/utils'
-import { useIsDesktop } from '@/lib/useReviewState'
+import { useIsDesktop, useReviewState } from '@/lib/useReviewState'
 import {
   markPendingRealNameFaceVerified,
   readMember,
@@ -18,7 +18,7 @@ const STEPS = ['正对屏幕', '张张嘴', '点点头'] as const
 /** 从左侧菜单直达时没有表单暂存，用同一套演示数据兜底 */
 const FALLBACK_AUTH = { name: '张三', idNo: '440300199001011234', phone: '13800138000' }
 
-type Stage = 'scanning' | 'success'
+type Stage = 'scanning' | 'success' | 'failed'
 
 /** 个人实名认证人脸识别（企业法人走独立页 /me/enterprise/face） */
 export function RealNameAuthFacePage() {
@@ -27,13 +27,21 @@ export function RealNameAuthFacePage() {
   const redirect = searchParams.get('redirect')
   const esignPath = `${routePath('me.auth.esign')}${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`
   const [auth] = useState(() => readPendingRealNameAuth() ?? FALLBACK_AUTH)
-  const [stage, setStage] = useState<Stage>('scanning')
+  const review = useReviewState('me.authFace')
+  const forceFailed = review.values.result === 'failed'
+  const [retried, setRetried] = useState(false)
+  const [stage, setStage] = useState<Stage>(forceFailed ? 'failed' : 'scanning')
   const [step, setStep] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
   /** PC 原型评审停在成功态，不自动跳走；手机端保留真实流程的自动返回 */
   const isDesktop = useIsDesktop()
 
   useEffect(() => {
+    if (forceFailed && !retried) {
+      setStage('failed')
+      return
+    }
+
     const timers: number[] = []
     const at = (fn: () => void, delay: number) => {
       timers.push(window.setTimeout(fn, delay))
@@ -50,13 +58,20 @@ export function RealNameAuthFacePage() {
         setStage('success')
         setToast('已通过')
         if (!isDesktop) at(() => navigate(esignPath, { replace: true }), 1400)
-      } catch (err) {
-        setToast(err instanceof Error ? err.message : '认证失败，请重试')
+      } catch {
+        setStage('failed')
       }
     }, 5200)
 
     return () => timers.forEach((id) => window.clearTimeout(id))
-  }, [auth, esignPath, isDesktop, navigate])
+  }, [auth, esignPath, forceFailed, isDesktop, navigate, retried])
+
+  const retry = () => {
+    setRetried(true)
+    setStage('scanning')
+    setStep(0)
+    setToast(null)
+  }
 
   return (
     <PersonalKycStepPage
@@ -68,12 +83,18 @@ export function RealNameAuthFacePage() {
           <Button size="lg" block onClick={() => navigate(esignPath, { replace: true })}>
             下一步：开通电子签
           </Button>
+        ) : stage === 'failed' ? (
+          <Button size="lg" block onClick={retry}>
+            再试一次
+          </Button>
         ) : null
       }
     >
       <div className="flex items-center justify-between text-caption text-subtle-foreground">
         <span>第 2 步 · 共 4 步</span>
-        <span>{stage === 'success' ? '人脸核验完成' : '活体检测中'}</span>
+        <span>
+          {stage === 'success' ? '人脸核验完成' : stage === 'failed' ? '人脸识别失败' : '活体检测中'}
+        </span>
       </div>
 
       <div className="relative mx-auto aspect-3/4 w-full max-w-72 overflow-hidden rounded-lg bg-ink-900">
@@ -95,12 +116,20 @@ export function RealNameAuthFacePage() {
             </p>
             <p className="mt-1 text-caption text-paper/70">保持光线充足，面部不要离开识别框</p>
           </div>
-        ) : (
+        ) : stage === 'success' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary">
               <Check size={30} className="text-primary-foreground" aria-hidden="true" />
             </span>
             <p className="text-body-strong text-paper">识别成功</p>
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive">
+              <X size={30} className="text-destructive-foreground" aria-hidden="true" />
+            </span>
+            <p className="text-body-strong text-paper">人脸识别失败</p>
+            <p className="text-caption text-paper/70">请调整光线与拍摄角度后重新识别</p>
           </div>
         )}
       </div>

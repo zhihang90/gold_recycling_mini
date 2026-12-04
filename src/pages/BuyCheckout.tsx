@@ -258,6 +258,8 @@ export function BuyCheckoutPage() {
   /** 本次支付窗口截止时间与支付单：用于弹层倒计时与超时关单 */
   const [payDeadline, setPayDeadline] = useState<number | null>(null)
   const paymentIdRef = useRef<string | null>(null)
+  /** 提交后结算数据会清空，保留本地快照供支付密码面板与金额展示继续使用 */
+  const [submittedItems, setSubmittedItems] = useState<CheckoutItem[] | null>(null)
   /** 结算页金额随实时金价刷新，提交流程内再写入订单快照 */
   useLiveGoldPrice()
 
@@ -286,7 +288,7 @@ export function BuyCheckoutPage() {
    */
   const entries = demo ? demoEntries : (readCheckout() ?? [])
 
-  const items = toCheckoutItems(entries)
+  const items = submittedItems ?? toCheckoutItems(entries)
 
   // 表单草稿：离开本页去添加/编辑地址后返回，重挂载时恢复备注、支付方式与协议勾选
   useEffect(() => {
@@ -397,6 +399,8 @@ export function BuyCheckoutPage() {
 
     // 提交中：按钮转圈并禁用，避免重复创建订单
     setSubmitting(true)
+    // 结算数据随后会清空，先固定本单商品快照，避免页面因 items 为空跳回购物车
+    setSubmittedItems(items)
 
     window.setTimeout(() => {
       const order = createSalesOrder({
@@ -669,7 +673,7 @@ export function BuyCheckoutPage() {
             </div>
           </Card>
 
-          {/* 购买须知改为随吸底栏常驻，与回收预约页保持一致 */}
+          {/* 购买须知改为随吸底栏常驻 */}
         </div>
       </div>
 

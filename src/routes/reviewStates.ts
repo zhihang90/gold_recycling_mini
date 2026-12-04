@@ -130,15 +130,13 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
     {
       id: 'verify',
       label: '认证状态',
-      hint: '影响实名认证行文案（未实名 / 认证中 / 认证失败 / 已认证）与点击后的流程',
+      hint: '影响认证行文案（未认证 / 认证中 / 个人已实名）与点击后的流程',
       defaultValue: 'auto',
       options: [
         { value: 'auto', label: '跟随真实' },
-        { value: 'none', label: '未实名' },
+        { value: 'none', label: '未认证' },
         { value: 'draft', label: '认证中' },
-        { value: 'rejected', label: '已驳回' },
         { value: 'personal', label: '个人已实名' },
-        { value: 'enterprise', label: '企业已认证' },
       ],
       /** 未登录时没有认证主体，认证状态不可单独设置 */
       disabledWhen: { account: ['guest'] },
@@ -206,7 +204,7 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
     {
       id: 'scope',
       label: '订单类型与状态',
-      hint: '同时切换订单类型与筛选；回收列表中「待签收/检测中/待打款」只在全部里出现',
+      hint: '切换购买订单的类型与筛选',
       defaultValue: 'auto',
       options: [{ value: 'auto', label: '跟随页面' }],
       sections: [
@@ -219,16 +217,6 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
             { value: 'sales:pending-receipt', label: '待收货' },
             { value: 'sales:completed', label: '已完成' },
             { value: 'sales:after-sale', label: '售后' },
-          ],
-        },
-        {
-          label: '回收订单',
-          options: [
-            { value: 'recycle:all', label: '全部' },
-            { value: 'recycle:pending-ship', label: '待寄出' },
-            { value: 'recycle:pending-confirm', label: '待确认' },
-            { value: 'recycle:completed', label: '已完成' },
-            { value: 'recycle:after-sale', label: '已取消/已关闭' },
           ],
         },
       ],
@@ -518,43 +506,6 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
   ],
 }
 
-/** 回收订单详情：各状态是独立路由，面板里可原地切换状态评审 */
-const RECYCLE_DETAIL_STATUS: ReviewStateOption[] = [
-  { value: 'review', label: '审核中' },
-  { value: 'pending-ship', label: '待寄出' },
-  { value: 'pending-receipt', label: '待签收' },
-  { value: 'testing', label: '检测中' },
-  { value: 'pending-confirm', label: '待确认' },
-  { value: 'pending-payment', label: '待打款' },
-  { value: 'completed', label: '已完成' },
-  { value: 'cancelled', label: '已取消' },
-  { value: 'closed', label: '已关闭' },
-]
-
-const RECYCLE_DETAIL_ROUTES = [
-  'orders.recycle.review',
-  'orders.recycle.pendingShip',
-  'orders.recycle.pendingReceipt',
-  'orders.recycle.testing',
-  'orders.recycle.pendingConfirm',
-  'orders.recycle.pendingPayment',
-  'orders.recycle.completed',
-  'orders.recycle.cancelled',
-  'orders.recycle.closed',
-]
-
-for (const routeId of RECYCLE_DETAIL_ROUTES) {
-  REVIEW_STATES[routeId] = [
-    {
-      id: 'status',
-      label: '订单状态',
-      hint: '不改路由，原地切换状态头、详情卡与底部操作',
-      defaultValue: 'auto',
-      options: [{ value: 'auto', label: '跟随路由' }, ...RECYCLE_DETAIL_STATUS],
-    },
-  ]
-}
-
 /** 首页：会员资质横幅 + 金价看板 + 平台资质 + 我的购金 */
 REVIEW_STATES['home'] = [
     {
@@ -613,7 +564,6 @@ REVIEW_STATES['me.profile'] = [
       { value: 'auto', label: '跟随真实' },
       { value: 'none', label: '未选认证类型' },
       { value: 'individual-draft', label: '个人认证未提交' },
-      { value: 'individual-rejected', label: '个人认证已驳回' },
       { value: 'individual-passed', label: '个人已实名' },
       { value: 'enterprise-draft', label: '企业认证未提交' },
       { value: 'enterprise-rejected', label: '企业认证已驳回' },
@@ -961,32 +911,6 @@ REVIEW_STATES['me.withdraw.detail'] = [
   },
 ]
 
-/** 回收须知阅读：完成态与黄金来源 */
-REVIEW_STATES['quote.agreement'] = [
-  {
-    id: 'read',
-    label: '阅读进度',
-    hint: '已读完时直接解锁确认按钮，无需手动滚动',
-    defaultValue: 'auto',
-    options: [
-      { value: 'auto', label: '跟随真实滚动' },
-      { value: 'unread', label: '未读完' },
-      { value: 'read', label: '已读完' },
-    ],
-  },
-  {
-    id: 'source',
-    label: '黄金来源',
-    hint: '未选择时确认会提示选择来源',
-    defaultValue: 'auto',
-    options: [
-      { value: 'auto', label: '跟随真实' },
-      { value: 'none', label: '未选择' },
-      { value: 'selected', label: '已选择' },
-    ],
-  },
-]
-
 /** 企业协议阅读：完成态 */
 REVIEW_STATES['buy.enterprise.agreement'] = [
   {
@@ -1002,18 +926,30 @@ REVIEW_STATES['buy.enterprise.agreement'] = [
   },
 ]
 
-/** 个人实名详情：认证状态 */
-REVIEW_STATES['me.auth.detail'] = [
+/** 个人实名资料填写：提交结果 */
+REVIEW_STATES['me.auth'] = [
   {
-    id: 'status',
-    label: '认证状态',
-    hint: '已认证 / 审核中 / 已驳回；驳回态展示原因与重新认证提示',
-    defaultValue: 'auto',
+    id: 'submit',
+    label: '提交结果',
+    hint: '正常提交进入人脸识别；提交失败仅轻提示并停留本页',
+    defaultValue: 'normal',
     options: [
-      { value: 'auto', label: '跟随真实' },
-      { value: 'passed', label: '已认证' },
-      { value: 'reviewing', label: '审核中' },
-      { value: 'rejected', label: '已驳回' },
+      { value: 'normal', label: '正常提交' },
+      { value: 'fail', label: '提交失败' },
+    ],
+  },
+]
+
+/** 个人实名人脸识别：识别结果 */
+REVIEW_STATES['me.authFace'] = [
+  {
+    id: 'result',
+    label: '识别结果',
+    hint: '正常自动识别通过；失败态展示「再试一次」，点击后回到识别中并自动成功',
+    defaultValue: 'normal',
+    options: [
+      { value: 'normal', label: '正常识别' },
+      { value: 'failed', label: '人脸识别失败' },
     ],
   },
 ]
@@ -1023,45 +959,83 @@ REVIEW_STATES['me.enterprise.detail'] = [
   {
     id: 'status',
     label: '认证状态',
-    hint: '未提交 / 待审核 / 审核中 / 人工审核 / 已驳回 / 已认证',
+    hint: '未提交 / 待初审 / 初审中 / 待打款验证 / 已驳回 / 已认证',
     defaultValue: 'auto',
     options: [
       { value: 'auto', label: '跟随真实' },
       { value: 'unstarted', label: '未提交' },
-      { value: 'pending', label: '待审核' },
-      { value: 'reviewing', label: '审核中' },
-      { value: 'manual', label: '人工审核' },
+      { value: 'pending', label: '待初审' },
+      { value: 'reviewing', label: '初审中' },
+      { value: 'pending-bank', label: '待打款验证' },
       { value: 'rejected', label: '已驳回' },
       { value: 'passed', label: '已认证' },
     ],
   },
 ]
 
-/** 对公打款验证：打款状态 */
-REVIEW_STATES['me.enterprise.bankVerify'] = [
+/** 打款验证：打款状态 */
+REVIEW_STATES['me.enterprise.base-info'] = [
   {
-    id: 'state',
-    label: '打款状态',
-    hint: '待打款 / 款项未到账 / 金额不符 / 已认证；评审态下不自动提交',
+    id: 'face',
+    label: '人脸识别',
+    hint: '半屏人脸结果；失败仅轻提示并停留本页可重试',
     defaultValue: 'auto',
     options: [
-      { value: 'auto', label: '待打款（表单）' },
-      { value: 'waiting', label: '款项未到账' },
-      { value: 'mismatch', label: '金额不符' },
-      { value: 'verified', label: '已认证' },
+      { value: 'auto', label: '跟随真实' },
+      { value: 'passed', label: '识别通过' },
+      { value: 'failed', label: '识别失败' },
+      { value: 'demo', label: '演示人脸识别' },
+    ],
+  },
+  {
+    id: 'reject',
+    label: '驳回原因',
+    hint: '展示初审驳回原因条，用于评审驳回后回到本页修改',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'none', label: '不展示' },
+      { value: 'show', label: '展示驳回原因' },
     ],
   },
 ]
 
-/** 企业「我的」沿用个人「我的」的评审状态，但不提供「个人已实名」选项 */
+REVIEW_STATES['me.enterprise.bankVerify'] = [
+  {
+    id: 'state',
+    label: '打款验证状态',
+    hint: '提交后先展示审核中；初审通过并打款后才可回填金额',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'reviewing', label: '审核中' },
+      { value: 'pending-pay', label: '待打款' },
+      { value: 'waiting', label: '待验证（可回填）' },
+      { value: 'failed', label: '验证失败' },
+      { value: 'rejected', label: '已驳回' },
+    ],
+  },
+]
+
+/** 企业「我的」：登录状态沿用个人「我的」，认证状态只给企业 KYC 的取值 */
+const ENTERPRISE_VERIFY_GROUP: ReviewStateGroup = {
+  id: 'verify',
+  label: '认证状态',
+  hint: '影响企业认证行文案与企业 KYC 入口：未认证 / 认证中 / 已驳回 / 已认证',
+  defaultValue: 'auto',
+  options: [
+    { value: 'auto', label: '跟随真实' },
+    { value: 'none', label: '未认证' },
+    { value: 'draft', label: '认证中' },
+    { value: 'rejected', label: '已驳回' },
+    { value: 'enterprise', label: '企业已认证' },
+  ],
+  disabledWhen: { account: ['guest'] },
+  disabledHint: '未登录时不能设置认证状态，请先切换为已登录',
+}
+
 REVIEW_STATES['me.enterpriseHome'] = (REVIEW_STATES['me'] ?? []).map((group) =>
-  group.id === 'verify'
-    ? {
-        ...group,
-        hint: '影响企业认证行文案与企业 KYC 入口：未认证 / 认证中 / 已驳回 / 已认证',
-        options: group.options.filter((option) => option.value !== 'personal'),
-      }
-    : group,
+  group.id === 'verify' ? ENTERPRISE_VERIFY_GROUP : group,
 )
 
 /** 企业行情与个人行情共用同一套可切换状态 */

@@ -9,11 +9,11 @@ type CustomerType = 'individual' | 'enterprise'
 /** KYC 审核状态（架构文档 §状态机） */
 export type KycStatus =
   | 'draft' // 0 草稿
-  | 'pending' // 1 待审核
-  | 'reviewing' // 2 审核中
-  | 'passed' // 3 已通过
-  | 'rejected' // 4 已驳回
-  | 'manual' // 5 人工审核中
+  | 'pending' // 1 待初审
+  | 'reviewing' // 2 初审中
+  | 'pending-bank' // 3 待打款验证
+  | 'passed' // 4 已通过
+  | 'rejected' // 5 已驳回
 
 /** 企业基本信息（含法人信息，OCR 从营业执照自动识别） */
 interface EnterpriseBaseInfo {
@@ -86,6 +86,8 @@ export interface Member {
   kycStatus?: KycStatus
   /** 审核备注（驳回原因等） */
   kycRemark?: string
+  /** 驳回问题类别：驳回消息据此定位到企业信息页或对公账户页，可多选 */
+  kycRejectCategories?: ('base-info' | 'bank')[]
   /** 提交时间 */
   kycSubmitAt?: number
 }
@@ -223,9 +225,7 @@ function enterpriseSummary(member: Member): AuthSummary {
       ? '企业已认证'
       : status === 'rejected'
         ? '企业认证已驳回'
-        : status === 'pending' || status === 'reviewing' || status === 'manual'
-          ? '企业审核中'
-          : '企业认证中'
+        : '企业认证中'
   return { identity: 'enterprise', status, label }
 }
 
@@ -334,7 +334,7 @@ export function submitRealNameAuth(
   return updated
 }
 
-/** 提交企业 KYC：状态机进入 pending，架构文档规定企业一律转人工 */
+/** 提交企业 KYC 初审：资料、人脸、对公账户与协议齐全即可，不要求先完成打款验证 */
 export function submitEnterpriseKyc(kyc: EnterpriseKyc): Member {
   // 基础校验
   if (!kyc.baseInfo.companyName?.trim()) throw new Error('请输入企业名称')
@@ -342,7 +342,8 @@ export function submitEnterpriseKyc(kyc: EnterpriseKyc): Member {
     throw new Error('统一社会信用代码格式不正确')
   if (!kyc.legal.faceVerified) throw new Error('请完成法人人脸核验')
   if (kyc.license.front.length === 0) throw new Error('请上传营业执照正面')
-  if (kyc.bank.verifyStatus !== 'verified') throw new Error('请完成对公账户打款验证')
+  if (!kyc.bank.bankName?.trim()) throw new Error('请填写对公开户行')
+  if (!kyc.bank.accountNo?.trim()) throw new Error('请填写对公银行账号')
   if (!(kyc.agreements.customerId && kyc.agreements.aml && kyc.agreements.privacy)) {
     throw new Error('请勾选全部协议')
   }
@@ -353,14 +354,59 @@ export function submitEnterpriseKyc(kyc: EnterpriseKyc): Member {
     throw new Error('当前账号已认证为个人用户，不能变更为企业认证')
   }
 
-  // 打款验证完成即视为整条企业认证流程通过
+  const updated: Member = {
+    ...member,
+    customerType: 'enterprise',
+    enterpriseKyc: kyc,
+    kycStatus: 'pending',
+    kycSubmitAt: Date.now(),
+    kycRemark: '企业认证初审中',
+    kycRejectCategories: undefined,
+  }
+  writeSession(STORAGE_KEYS.MEMBER, updated)
+  return updated
+}
+
+/** 修改资料后转草稿：原审核与打款作废，已填字段保留 */
+export function revertEnterpriseKycToDraft(kyc: EnterpriseKyc): Member {
+  const member = readMember()
+  if (!member) throw new Error('请先登录')
+  const updated: Member = {
+    ...member,
+    customerType: 'enterprise',
+    enterpriseKyc: {
+      ...kyc,
+      bank: {
+        ...kyc.bank,
+        verifyStatus: 'pending',
+        verifyAmount: undefined,
+        userAmount: undefined,
+      },
+    },
+    kycStatus: 'draft',
+    kycRemark: undefined,
+    kycRejectCategories: undefined,
+    kycSubmitAt: undefined,
+  }
+  writeSession(STORAGE_KEYS.MEMBER, updated)
+  return updated
+}
+
+/** 对公打款金额验证通过：企业认证自动通过并开通企业钱包，不再终审 */
+export function completeEnterpriseKyc(kyc: EnterpriseKyc): Member {
+  if (kyc.bank.verifyStatus !== 'verified') throw new Error('请完成对公账户打款验证')
+
+  const member = readMember()
+  if (!member) throw new Error('请先登录')
+
   const updated: Member = {
     ...member,
     customerType: 'enterprise',
     enterpriseKyc: kyc,
     kycStatus: 'passed',
-    kycSubmitAt: Date.now(),
+    kycSubmitAt: member.kycSubmitAt ?? Date.now(),
     kycRemark: '企业认证已通过',
+    kycRejectCategories: undefined,
   }
   writeSession(STORAGE_KEYS.MEMBER, updated)
   return updated

@@ -19,12 +19,11 @@ export interface HoldingLot {
   boughtAt: string
 }
 
-/** 资金流水场景：购金、充值、提现、回收到账、售后退款、钱包支付 */
+/** 资金流水场景：购金、充值、提现、售后退款、钱包支付 */
 type LedgerScene =
   | 'purchase'
   | 'recharge'
   | 'withdraw'
-  | 'recycle'
   | 'refund'
   | 'wallet-pay'
 
@@ -44,7 +43,7 @@ export interface LedgerEntry {
   statusTone: 'success' | 'warning' | 'muted' | 'danger'
 }
 
-/** 资金流水演示：覆盖充值 6 态、提现 3 态与回收/退款/购金结果 */
+/** 资金流水演示：覆盖充值 6 态、提现 3 态与退款/购金结果 */
 export const HOLDINGS_LEDGER: LedgerEntry[] = [
   {
     id: 'lg-20261130-recharge-waiting',
@@ -123,16 +122,6 @@ export const HOLDINGS_LEDGER: LedgerEntry[] = [
     meta: '中国工商银行（尾号 6618）',
     at: '2026-11-22 10:35:00',
     amount: -5000,
-    statusText: '交易成功',
-    statusTone: 'success',
-  },
-  {
-    id: 'lg-20261120-recycle',
-    scene: 'recycle',
-    title: '回收到账',
-    meta: '回收订单 RC20261120008',
-    at: '2026-11-20 15:06:12',
-    amount: 6120,
     statusText: '交易成功',
     statusTone: 'success',
   },

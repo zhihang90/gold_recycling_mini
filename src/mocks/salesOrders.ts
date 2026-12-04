@@ -5,7 +5,7 @@ import { productForGrams, repairLine } from './goldShop'
 import { salePriceOf } from './pricing'
 import type { OrderStatusTone } from '@/lib/statusTone'
 /**
- * 买金（销售）订单：与回收订单并行的一类订单，共用登录态。
+ * 买金（销售）订单：共用登录态的一类订单。
  * 状态取自业务给定的流转图，不含「自提」。
  */
 export type SalesStatus =

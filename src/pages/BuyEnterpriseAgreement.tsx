@@ -13,7 +13,7 @@ const GRAM_STEP = 100
  * 企业购金协议阅读页（独立全屏路由）：
  * 三份协议拼成一条长文，滚动到底视为阅读完成，进度只增不减；
  * 阅读 100% 后才能确认，确认后回到企业确认订单页并回填勾选态。
- * 交互与回收的 /quote/agreement 一致，但不需要黄金来源这类额外必选项。
+ * 阅读进度与确认交互独立实现，不需要黄金来源这类额外必选项。
  */
 export function BuyEnterpriseAgreementPage() {
   const navigate = useNavigate()

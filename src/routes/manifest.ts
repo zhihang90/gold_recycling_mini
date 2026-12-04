@@ -67,161 +67,11 @@ interface RouteMeta {
   visualQuery?: string
   /** 路由存在但从演示菜单隐藏（如从列表进入的真实详情页） */
   hidden?: boolean
+  /** 依赖前置流程状态的步骤页：未注册用户身份下左栏置灰，避免从菜单跳过必需流程 */
+  flowStep?: boolean
 }
 
 const ROUTE_DEFINITIONS = [
-  // ==================== 黄金回收 ====================
-  {
-    id: 'quote',
-    audience: 'individual',
-    path: '/quote',
-    label: '回收预约',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'Quote',
-  },
-  {
-    id: 'quote.agreement',
-    audience: 'individual',
-    path: '/quote/agreement',
-    label: '阅读并同意须知',
-    pageTitle: '阅读并同意相关须知',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'QuoteAgreement',
-    visual: false,
-  },
-  {
-    id: 'quote.submitResult',
-    audience: 'individual',
-    path: '/quote/submit-result',
-    label: '提交结果',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'SubmitResult',
-  },
-  {
-    id: 'orders.recycle.review',
-    audience: 'individual',
-    path: '/orders/recycle/review',
-    label: '订单详情',
-    pageTitle: '订单详情',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-  },
-  {
-    id: 'orders.recycle.pendingShip',
-    audience: 'individual',
-    path: '/orders/recycle/pending-ship',
-    label: '待寄出',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.pendingReceipt',
-    audience: 'individual',
-    path: '/orders/recycle/pending-receipt',
-    label: '待签收',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.testing',
-    audience: 'individual',
-    path: '/orders/recycle/testing',
-    label: '检测中',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.pendingConfirm',
-    audience: 'individual',
-    path: '/orders/recycle/pending-confirm',
-    label: '待确认',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.pendingPayment',
-    audience: 'individual',
-    path: '/orders/recycle/pending-payment',
-    label: '待打款',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.completed',
-    audience: 'individual',
-    path: '/orders/recycle/completed',
-    label: '已完成',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.cancelled',
-    audience: 'individual',
-    path: '/orders/recycle/cancelled',
-    label: '已取消',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.closed',
-    audience: 'individual',
-    path: '/orders/recycle/closed',
-    label: '已关闭',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'RecycleOrderStatus',
-    visual: false,
-    hidden: true,
-  },
-  {
-    id: 'orders.recycle.entry',
-    audience: 'individual',
-    path: '/orders?type=recycle',
-    label: '回收订单',
-    group: '首页 Tab',
-    section: '黄金回收',
-    order: 30,
-    page: 'Orders',
-  },
-
   // ==================== 投资金销售 ====================
   {
     id: 'buy',
@@ -259,6 +109,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/buy-enterprise/checkout?grams=100',
     page: 'BuyEnterpriseCheckout',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'buy.enterprise.success',
@@ -273,6 +124,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/buy-enterprise/success?demo=success',
     page: 'BuyEnterpriseSuccess',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'buy.enterprise.agreement',
@@ -349,6 +201,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/checkout?demo=checkout',
     page: 'BuyCheckout',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'checkout.success',
@@ -362,6 +215,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/checkout/success?demo=success',
     page: 'BuyCheckoutSuccess',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'orders.detail',
@@ -388,6 +242,7 @@ const ROUTE_DEFINITIONS = [
     page: 'BuyAfterSaleApply',
     menuPath: '/orders/buy/after-sale/apply?orderId=SO20261128007',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'orders.buy.afterSaleDetail',
@@ -401,6 +256,7 @@ const ROUTE_DEFINITIONS = [
     page: 'BuyAfterSaleDetail',
     menuPath: '/orders/buy/after-sale/detail?id=AS20261129001',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'orders.buy.entry',
@@ -571,6 +427,7 @@ const ROUTE_DEFINITIONS = [
     order: 29.1,
     page: 'PickupVerifyScan',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.pickupVerify.result',
@@ -584,6 +441,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/me/pickup-verify/result?orderId=EO20261118002',
     page: 'PickupVerifyResult',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'orders',
@@ -594,7 +452,7 @@ const ROUTE_DEFINITIONS = [
     section: '订单入口',
     order: 50,
     page: 'Orders',
-    /** 订单中心已有「购买订单 / 回收订单」两个入口，导航不再重复展示 */
+    /** 订单中心已有入口，导航不再重复展示 */
     hidden: true,
   },  {
     id: 'messages',
@@ -618,7 +476,7 @@ const ROUTE_DEFINITIONS = [
     section: '消息通知',
     order: 70,
     hidden: true,
-    menuPath: '/messages/m-quote-pending',
+    menuPath: '/messages/m-system-auth',
     visual: false,
     page: 'MessageDetail',
   },
@@ -840,6 +698,7 @@ const ROUTE_DEFINITIONS = [
     order: 20,
     page: 'RealNameAuth',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.enterprise',
@@ -865,31 +724,7 @@ const ROUTE_DEFINITIONS = [
     order: 23,
     page: 'EnterpriseStepBaseInfo',
     visual: false,
-  },
-  {
-    id: 'me.enterprise.base-info.empty',
-    audience: 'enterprise',
-    /** 企业资料待识别：空 OCR 表单，用于评审上传营业执照前的状态 */
-    path: '/me/enterprise/base-info-empty',
-    label: '资料待识别',
-    pageTitle: '企业基本信息',
-    group: '我的 Tab',
-    section: '企业认证',
-    order: 23.1,
-    page: 'EnterpriseBaseInfoEmpty',
-    visual: false,
-  },
-  {
-    id: 'me.enterprise.face',
-    audience: 'enterprise',
-    path: '/me/enterprise/face',
-    label: '人脸识别',
-    pageTitle: '法人人脸识别',
-    group: '我的 Tab',
-    section: '企业认证',
-    order: 24,
-    page: 'EnterpriseFaceVerify',
-    visual: false,
+    flowStep: true,
   },
   {
     id: 'me.enterprise.bank',
@@ -902,18 +737,20 @@ const ROUTE_DEFINITIONS = [
     order: 25,
     page: 'EnterpriseStepBank',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.enterprise.bankVerify',
     audience: 'enterprise',
     path: '/me/enterprise/bank-verify',
     label: '打款验证',
-    pageTitle: '对公打款验证',
+    pageTitle: '打款验证',
     group: '我的 Tab',
     section: '企业认证',
     order: 26,
     page: 'EnterpriseStepBankVerify',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.enterprise.status',
@@ -926,6 +763,7 @@ const ROUTE_DEFINITIONS = [
     order: 27,
     page: 'EnterpriseKycStatus',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.enterprise.detail',
@@ -938,6 +776,7 @@ const ROUTE_DEFINITIONS = [
     order: 27.5,
     page: 'EnterpriseAuthDetail',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.authFace',
@@ -949,6 +788,7 @@ const ROUTE_DEFINITIONS = [
     order: 21,
     page: 'RealNameAuthFace',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.auth.esign',
@@ -962,6 +802,7 @@ const ROUTE_DEFINITIONS = [
     menuPath: '/me/auth/esign?demo=ready',
     page: 'RealNameAuthESign',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.auth.detail',
@@ -974,6 +815,7 @@ const ROUTE_DEFINITIONS = [
     order: 21.5,
     page: 'RealNameAuthDetail',
     visual: false,
+    flowStep: true,
   },
   {
     id: 'me.accounts',
@@ -984,6 +826,17 @@ const ROUTE_DEFINITIONS = [
     section: '收款账户',
     order: 30,
     page: 'BankAccounts',
+    visual: false,
+  },
+  {
+    id: 'me.enterpriseAccount',
+    audience: 'enterprise',
+    path: '/me/accounts/enterprise',
+    label: '收款账户',
+    group: '我的 Tab',
+    section: '收款账户',
+    order: 30,
+    page: 'EnterpriseReceivingAccount',
     visual: false,
   },
   {
@@ -1123,7 +976,7 @@ const ROUTE_DEFINITIONS = [
     visual: false,
   },
 
-  // ==================== 黄金回收组件 ====================
+  // ==================== 报价与估价组件 ====================
   {
     id: 'guide.quote',
     audience: 'common',
@@ -1177,21 +1030,6 @@ export const ROUTE_MANIFEST: readonly RouteMeta[] = ROUTE_DEFINITIONS
  * 也避免企业页面回跳到个人页面。未列出的路由按 audience 回到对应首页。
  */
 const ROUTE_BACK_TARGETS: Partial<Record<RouteId, RouteId>> = {
-  // 黄金回收
-  quote: 'home',
-  'quote.agreement': 'quote',
-  'quote.submitResult': 'home',
-  'orders.recycle.review': 'orders',
-  'orders.recycle.pendingShip': 'orders',
-  'orders.recycle.pendingReceipt': 'orders',
-  'orders.recycle.testing': 'orders',
-  'orders.recycle.pendingConfirm': 'orders',
-  'orders.recycle.pendingPayment': 'orders',
-  'orders.recycle.completed': 'orders',
-  'orders.recycle.cancelled': 'orders',
-  'orders.recycle.closed': 'orders',
-  'orders.recycle.entry': 'me',
-
   // 投资金销售（个人）
   'buy.detail': 'buy',
   checkout: 'buy',
@@ -1243,8 +1081,7 @@ const ROUTE_BACK_TARGETS: Partial<Record<RouteId, RouteId>> = {
   'me.enterprise': 'me',
   /** hub 会自动跳到第一个未完成步骤，返回必须回「我的」避免来回弹跳 */
   'me.enterprise.base-info': 'me',
-  'me.enterprise.face': 'me.enterprise.base-info',
-  'me.enterprise.bank': 'me.enterprise.face',
+  'me.enterprise.bank': 'me.enterprise.base-info',
   'me.enterprise.bankVerify': 'me.enterprise.bank',
   'me.enterprise.status': 'me',
   'me.enterprise.detail': 'me',

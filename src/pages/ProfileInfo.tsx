@@ -50,15 +50,13 @@ export function ProfileInfoPage() {
       : reviewPayPassword === 'unset'
         ? false
         : payPasswordSet
-  /** 评审可覆盖五种认证分支，不写回真实账号数据 */
+  /** 评审可覆盖六种认证分支，不写回真实账号数据 */
   const auth: AuthSummary =
     reviewAuth === 'none'
       ? { identity: 'none', status: 'unstarted', label: '未认证' }
       : reviewAuth === 'individual-draft'
         ? { identity: 'individual', status: 'draft', label: '个人认证未提交' }
-        : reviewAuth === 'individual-rejected'
-          ? { identity: 'individual', status: 'rejected', label: '个人认证已驳回' }
-          : reviewAuth === 'individual-passed'
+        : reviewAuth === 'individual-passed'
             ? { identity: 'individual', status: 'passed', label: '个人已认证' }
             : reviewAuth === 'enterprise-draft'
               ? { identity: 'enterprise', status: 'draft', label: '企业认证未提交' }
@@ -77,12 +75,10 @@ export function ProfileInfoPage() {
     auth.status === 'passed'
       ? auth.label
       : auth.status === 'rejected'
-        ? '认证失败'
-        : auth.identity === 'individual' && (auth.status === 'draft' || auth.status === 'in-progress')
+        ? '已驳回'
+        : auth.status === 'draft' || auth.status === 'in-progress'
           ? '认证中'
-          : auth.status === 'draft' || auth.status === 'in-progress'
-            ? '未实名'
-            : auth.label
+          : auth.label
 
   const openAuth = () => {
     if (auth.identity === 'none') {

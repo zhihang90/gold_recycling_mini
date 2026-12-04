@@ -130,7 +130,6 @@ export function RealNameAuthESignPage() {
         navigate(target, { replace: true })
       } catch (error) {
         setSubmitting(false)
-        setSheet(null)
         setToast(error instanceof Error ? error.message : '开通失败，请重试')
       }
     }, 700)

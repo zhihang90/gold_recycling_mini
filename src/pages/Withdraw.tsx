@@ -18,6 +18,7 @@ import {
 import { useDemoScene } from '@/lib/useDemoScene'
 import { useReviewState } from '@/lib/useReviewState'
 import { readBankAccounts, tailNo } from '@/mocks/bankAccounts'
+import { readMember } from '@/mocks/member'
 import { createWithdrawOrder, debitWallet, useWalletBalance } from '@/mocks/wallet'
 import { paths } from '@/routes/paths'
 
@@ -26,10 +27,27 @@ export function WithdrawPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const demo = useDemoScene()
+  const member = readMember()
+  const isEnterprise = member?.customerType === 'enterprise'
+  const enterpriseBank = member?.enterpriseKyc?.bank
   const review = useReviewState('me.withdraw')
   const [allAccounts] = useState(readBankAccounts)
-  const accounts =
-    demo === 'empty' || review.values.bank === 'none' ? [] : allAccounts
+  const accounts = isEnterprise
+    ? enterpriseBank
+      ? [
+          {
+            id: 'enterprise-kyc-account',
+            holder: member?.enterpriseKyc?.baseInfo.companyName ?? '',
+            cardNo: enterpriseBank.accountNo,
+            bank: enterpriseBank.bankName,
+            city: '',
+            isDefault: true,
+          },
+        ]
+      : []
+    : demo === 'empty' || review.values.bank === 'none'
+      ? []
+      : allAccounts
   const defaultAccount = accounts.find((account) => account.isDefault) ?? accounts[0] ?? null
   const [selectedId, setSelectedId] = useState<string | null>(defaultAccount?.id ?? null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -76,11 +94,15 @@ export function WithdrawPage() {
       <DetailPage title="提现" onBack={() => navigate(paths.meWallet, { state: location.state })}>
         <EmptyState
           icon={CreditCard}
-          title="请先绑定银行卡"
-          description="提现仅支持本人同名储蓄卡，绑定后可选择到账卡。"
+          title={isEnterprise ? '请先绑定对公账户' : '请先绑定银行卡'}
+          description={
+            isEnterprise
+              ? '提现仅支持与企业认证主体一致的对公账户，绑定后可选择到账账户。'
+              : '提现仅支持本人同名储蓄卡，绑定后可选择到账卡。'
+          }
           action={
             <Button className="mt-4" onClick={() => navigate(paths.meAccountForm)}>
-              添加银行卡
+              {isEnterprise ? '添加对公账户' : '添加银行卡'}
             </Button>
           }
         />
@@ -107,7 +129,7 @@ export function WithdrawPage() {
               return
             }
             if (!selected) {
-              setToast('请选择到账银行卡')
+              setToast(isEnterprise ? '未获取到企业对公账户' : '请选择到账银行卡')
               return
             }
             setConfirmOpen(true)
@@ -156,21 +178,35 @@ export function WithdrawPage() {
       <Card padding="none">
         <button
           type="button"
-          onClick={() => setPickerOpen(true)}
+          onClick={isEnterprise ? undefined : () => setPickerOpen(true)}
+          disabled={isEnterprise}
           className="flex w-full items-center gap-3 px-4 py-4 text-left transition active:bg-surface-2"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gold-50 text-gold-700">
             <CreditCard size={18} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-caption text-subtle-foreground">到账银行卡</span>
+            <span className="block text-caption text-subtle-foreground">
+              {isEnterprise ? '到账账户' : '到账银行卡'}
+            </span>
             <span className="mt-0.5 block truncate text-body-strong text-foreground">
-              {selected ? `${selected.bank}（${cardTail}）` : '请选择到账卡'}
+              {selected ? `${selected.bank}（${cardTail}）` : '请选择到账账户'}
             </span>
           </span>
-          {selected?.isDefault ? <Badge tone="primary">默认</Badge> : null}
-          <ChevronRight size={16} className="shrink-0 text-icon-muted" aria-hidden="true" />
+          {isEnterprise ? (
+            <Badge tone="primary">对公账户</Badge>
+          ) : selected?.isDefault ? (
+            <Badge tone="primary">默认</Badge>
+          ) : null}
+          {isEnterprise ? null : (
+            <ChevronRight size={16} className="shrink-0 text-icon-muted" aria-hidden="true" />
+          )}
         </button>
+        {isEnterprise ? (
+          <p className="px-4 pb-3 text-caption text-subtle-foreground">
+            企业提现固定打入对公账户，不可更换。
+          </p>
+        ) : null}
         <div className="border-t border-border-subtle px-4 py-1.5">
           <KeyValueRow label="手续费" value="0.00 元" />
           <KeyValueRow
@@ -182,22 +218,24 @@ export function WithdrawPage() {
         </div>
       </Card>
 
-      <BankAccountPickerSheet
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        accounts={accounts}
-        selectedId={selectedId}
-        title="选择到账卡"
-        emptyHint="还没有绑定银行卡，绑定后可提现至该卡"
-        onConfirm={(account) => {
-          setSelectedId(account.id)
-          setPickerOpen(false)
-        }}
-        onBind={() => {
-          setPickerOpen(false)
-          navigate(paths.meAccountForm)
-        }}
-      />
+      {isEnterprise ? null : (
+        <BankAccountPickerSheet
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          accounts={accounts}
+          selectedId={selectedId}
+          title="选择到账卡"
+          emptyHint="还没有绑定银行卡，绑定后可提现至该卡"
+          onConfirm={(account) => {
+            setSelectedId(account.id)
+            setPickerOpen(false)
+          }}
+          onBind={() => {
+            setPickerOpen(false)
+            navigate(paths.meAccountForm)
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmOpen}

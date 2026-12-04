@@ -2,7 +2,6 @@ import {
   TabPage,
   Badge,
   Card,
-  BottomSheet,
   Button,
   PriceSubscribeSheet,
   ProfileCard,
@@ -15,7 +14,6 @@ import {
   BadgeCheck,
   Bell,
   CircleChevronRight,
-  CircleHelp,
   CreditCard,
   ReceiptText,
   Headphones,
@@ -45,12 +43,6 @@ import { useIdentity } from '@/lib/features'
 import { messageUnreadCount, useMessageReadState } from '@/mocks/messages'
 import { loginRedirectState, paths, routePath } from '@/routes/paths'
 
-type InfoSheet = 'faq' | null
-
-const SHEET_TITLES: Record<Exclude<InfoSheet, null>, string> = {
-  faq: '常见问题',
-}
-
 /** 评审「已登录」但本地没有登录态时使用的演示账户 */
 const REVIEW_MEMBER: Member = {
   phone: '13800138000',
@@ -61,7 +53,7 @@ const REVIEW_MEMBER: Member = {
 
 /**
  * 我的页面：头部账户卡 + 消息卡 + 业务与服务合并卡 + 关于我们入口。
- * 订单不再在卡片里展示每个状态，只给「买金订单」「回收订单」两个入口行，
+ * 订单不在卡片里展示每个状态，只给「买金订单」入口行，
  * 点进订单中心后再按状态筛选。
  */
 export function MeScreen({
@@ -75,7 +67,6 @@ export function MeScreen({
   const [storedMember] = useState(() => readMember())
   const [subscription, setSubscription] = useState(() => readPriceSubscription())
   const [alertOpen, setAlertOpen] = useState(false)
-  const [infoSheet, setInfoSheet] = useState<InfoSheet>(null)
   const review = useReviewState(stateId)
   const accountMode = review.values.account ?? 'auto'
   const verifyMode = review.values.verify ?? 'auto'
@@ -104,11 +95,11 @@ export function MeScreen({
           ? '认证中'
           : verifyMode === 'rejected'
             ? '已驳回'
-            : verifyMode === 'none' ||
-                authSummary.status === 'draft' ||
-                authSummary.status === 'in-progress'
+            : verifyMode === 'none' || authSummary.identity === 'none'
               ? '未实名'
-              : authSummary.label
+              : authSummary.status === 'draft' || authSummary.status === 'in-progress'
+                ? '认证中'
+                : authSummary.label
   const authVerified =
     verifyMode === 'personal' ||
     verifyMode === 'enterprise' ||
@@ -132,7 +123,8 @@ export function MeScreen({
     }
     if (verifyMode === 'personal') return navigate(paths.meAuthDetail)
     if (verifyMode === 'enterprise') return navigate(paths.meEnterpriseAuthDetail)
-    if (verifyMode === 'draft' || verifyMode === 'rejected') return navigate(paths.meAuthType)
+    if (verifyMode === 'rejected') return navigate(paths.meEnterpriseAuthDetail)
+    if (verifyMode === 'draft') return navigate(paths.meAuthType)
     if (verifyMode === 'none' || authSummary.identity === 'none') return navigate(paths.meAuthType)
     if (authSummary.identity === 'individual') {
       return navigate(authSummary.status === 'passed' ? paths.meAuthDetail : paths.meAuth)
@@ -172,13 +164,13 @@ export function MeScreen({
               </div>
             </button>
 
-            {/* 会员等级标签：已实名显示等级，未实名统一显示待实名认证 */}
+            {/* 会员等级标签：已认证显示等级，未认证统一显示待认证 */}
             <button
               type="button"
               onClick={authVerified ? () => navigate(paths.meMemberLevel) : openAuth}
               className="mt-1 shrink-0 rounded-full bg-gold-50/10 px-2.5 py-1 text-caption text-gold-50 ring-1 ring-gold-50/25 transition active:bg-gold-50/20"
             >
-              {authVerified ? level.name : '待实名认证'}
+              {authVerified ? level.name : '待认证'}
             </button>
           </div>
         </Card>
@@ -186,7 +178,7 @@ export function MeScreen({
         <ProfileCard title="登录 / 注册" icon={UserRound} onClick={goLogin} />
       )}
 
-      {/* 资产概览：需实名认证通过才展示（钱包和购金依赖实名开通） */}
+      {/* 资产概览：个人实名或企业认证通过后展示（钱包依赖认证开通） */}
       {member && authVerified ? (
         <div className="-mx-4 -mt-4 grid grid-cols-3 border-b border-border-subtle bg-card text-center">
           <button
@@ -275,7 +267,7 @@ export function MeScreen({
         <EntryRow
           icon={ShieldCheck}
           iconTone="primary"
-          title="实名认证"
+          title={enterprise ? '企业认证' : '实名认证'}
           trailing={
             member ? (
               authVerified ? (
@@ -297,17 +289,17 @@ export function MeScreen({
           onClick={member ? () => navigate(paths.ship.addresses) : goLogin}
         />
         <div className="border-t border-border-subtle" />
-        {enterprise ? null : (
-          <>
-            <EntryRow
-              icon={CreditCard}
-              iconTone="success"
-              title="收款账户"
-              onClick={member ? () => navigate(paths.meAccounts) : goLogin}
-            />
-            <div className="border-t border-border-subtle" />
-          </>
-        )}
+        <EntryRow
+          icon={CreditCard}
+          iconTone="success"
+          title="收款账户"
+          onClick={
+            member
+              ? () => navigate(enterprise ? paths.meEnterpriseAccount : paths.meAccounts)
+              : goLogin
+          }
+        />
+        <div className="border-t border-border-subtle" />
         <EntryRow
           icon={ReceiptText}
           iconTone="info"
@@ -342,12 +334,6 @@ export function MeScreen({
               onClick: () => navigate(routePath('support.home')),
             },
             {
-              key: 'faq',
-              label: '常见问题',
-              icon: CircleHelp,
-              onClick: () => setInfoSheet('faq'),
-            },
-            {
               key: 'about',
               label: '关于我们',
               icon: BadgeCheck,
@@ -356,40 +342,6 @@ export function MeScreen({
           ]}
         />
       </Card>
-
-      <BottomSheet
-        open={infoSheet !== null}
-        onClose={() => setInfoSheet(null)}
-        title={infoSheet ? SHEET_TITLES[infoSheet] : ''}
-        footer={
-          <Button block onClick={() => setInfoSheet(null)}>
-            知道了
-          </Button>
-        }
-      >
-        {infoSheet === 'faq' ? (
-          <div className="space-y-4">
-            <section>
-              <h3 className="text-body-strong text-foreground">可以回收哪些物品？</h3>
-              <p className="mt-1 text-body text-muted-foreground">
-                目前支持足金首饰、投资金条和金币。
-              </p>
-            </section>
-            <section>
-              <h3 className="text-body-strong text-foreground">预估价就是最终到账金额吗？</h3>
-              <p className="mt-1 text-body text-muted-foreground">
-                不是。最终到账金额以实物检测结果和您确认的报价为准。
-              </p>
-            </section>
-            <section>
-              <h3 className="text-body-strong text-foreground">不接受报价怎么办？</h3>
-              <p className="mt-1 text-body text-muted-foreground">
-                您可以选择退回；如对检测结果有疑问，也可以申请复检。
-              </p>
-            </section>
-          </div>
-        ) : null}
-      </BottomSheet>
 
       {/* 金价涨跌提醒：复用行情页的订阅弹框组件 */}
       <PriceSubscribeSheet

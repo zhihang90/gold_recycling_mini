@@ -1,5 +1,5 @@
 import { Badge, Button, Card, DetailPage, EmptyState, KeyValueRow, TextLink, Toast } from '@/components'
-import { Bell, Gavel, Headset, Package, Radio, Wallet } from 'lucide-react'
+import { Bell, Headset, Package, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -15,8 +15,6 @@ import {
 /** 与消息中心保持一致的分类视觉 */
 const CATEGORY_META: Record<MessageCategory, { icon: LucideIcon; tone: string }> = {
   order: { icon: Package, tone: 'text-info' },
-  live: { icon: Radio, tone: 'text-violet' },
-  quote: { icon: Gavel, tone: 'text-warning' },
   fund: { icon: Wallet, tone: 'text-gold-700' },
   service: { icon: Headset, tone: 'text-primary' },
   system: { icon: Bell, tone: 'text-muted-foreground' },

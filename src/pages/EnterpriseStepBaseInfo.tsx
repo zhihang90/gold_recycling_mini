@@ -1,23 +1,30 @@
-import { Camera, ImageIcon, ShieldCheck, User } from 'lucide-react'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Check, ImageIcon, ScanFace, ShieldCheck, User } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import {
   AgreementCheck,
+  BottomSheet,
   Button,
   Card,
-  ConfirmDialog,
   DetailPage,
   EmptyState,
   EnterpriseKycStepPage,
   FormField,
+  InlineNotice,
   PhotoUploader,
   SelectField,
   TextLink,
   Toast,
 } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
+import { useReviewState } from '@/lib/useReviewState'
+import { cn } from '@/lib/utils'
+import { revertEnterpriseKycToDraft, saveEnterpriseKycDraft } from '@/mocks/member'
 import { loginRedirectState, paths, routePath } from '@/routes/paths'
+
+/** 人脸识别动作提示（半屏内模拟活体检测） */
+const FACE_STEPS = ['正对屏幕', '张张嘴', '点点头'] as const
 
 /** 营业执照 OCR 模拟结果：企业信息 + 法人信息自动带出 */
 const MOCK_OCR_RESULT = {
@@ -30,16 +37,80 @@ const MOCK_OCR_RESULT = {
   legalPhone: '13800138000',
 }
 
-export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?: boolean }) {
+export function EnterpriseStepBaseInfoPage() {
   const navigate = useNavigate()
-  const { member, draft, update, save, completedIndices } = useEnterpriseKyc({
-    seedMock: !forceEmpty,
-    forceEmpty,
-  })
+  const [searchParams] = useSearchParams()
+  const { member, draft, update, save, completedIndices } = useEnterpriseKyc({ seedMock: true })
   const [toast, setToast] = useState<string | null>(null)
-  const [cameraDialogOpen, setCameraDialogOpen] = useState(false)
+  const [faceOpen, setFaceOpen] = useState(false)
+  const [faceStage, setFaceStage] = useState<'scanning' | 'success'>('scanning')
+  const [faceStep, setFaceStep] = useState(0)
+  const faceTimers = useRef<number[]>([])
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const review = useReviewState('me.enterprise.base-info')
+  const faceReview = review.values.face ?? 'auto'
 
-  // 返回回企业「我的」；face 步骤通过独立的人脸识别页完成，base-info "保存并下一步" 始终弹摄像头权限框 → 进入 face
+  // 卸载时清理人脸模拟定时器（必须在任何条件返回之前注册）
+  useEffect(
+    () => () => {
+      faceTimers.current.forEach((id) => window.clearTimeout(id))
+    },
+    [],
+  )
+
+  const clearFaceTimers = () => {
+    faceTimers.current.forEach((id) => window.clearTimeout(id))
+    faceTimers.current = []
+  }
+
+  /** 半屏人脸：模拟活体检测；失败轻提示并停留本页，成功写回草稿后进入对公账户 */
+  const startFace = () => {
+    clearFaceTimers()
+    setFaceStage('scanning')
+    setFaceStep(0)
+    const at = (fn: () => void, delay: number) => {
+      faceTimers.current.push(window.setTimeout(fn, delay))
+    }
+    at(() => setFaceStep(1), 1200)
+    at(() => setFaceStep(2), 2400)
+    at(() => {
+      if (faceReview === 'failed') {
+        setFaceOpen(false)
+        setToast('人脸识别未通过，请重新识别')
+        return
+      }
+      const next = {
+        ...draftRef.current,
+        legal: { ...draftRef.current.legal, faceVerified: true },
+      }
+      saveEnterpriseKycDraft(next)
+      setFaceStage('success')
+      setToast('人脸识别已通过')
+      at(() => {
+        setFaceOpen(false)
+        navigate(paths.meEnterpriseStepBank)
+      }, 1000)
+    }, 4000)
+  }
+
+  // 评审面板切换「识别通过 / 识别失败」时立即跑一遍半屏，让切换本身即有反馈。
+  // 评审面板经 URL 参数整页重载，故挂载时带非 auto 值也视为一次切换。
+  const appliedFaceReview = useRef('auto')
+  useEffect(() => {
+    if (faceReview === 'auto') {
+      appliedFaceReview.current = 'auto'
+      return
+    }
+    if (appliedFaceReview.current === faceReview) return
+    appliedFaceReview.current = faceReview
+    setFaceOpen(true)
+    startFace()
+    // startFace 依赖 faceReview，按值变化触发即可
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [faceReview])
+
+  // 返回回企业「我的」；人脸识别在「保存并下一步」时以半屏弹出
   const prevPath = routePath('me.enterpriseHome')
 
   if (!member) {
@@ -61,6 +132,10 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
     )
   }
 
+  const status = member.kycStatus
+  /** 待初审 / 初审中 / 待打款验证：资料只读，修改需联系客服 */
+  const locked = status === 'pending' || status === 'reviewing' || status === 'pending-bank'
+  const rejectCategories = member.kycRejectCategories ?? []
   const b = draft.baseInfo
   const l = draft.legal
   // 基础字段 + 证件照是否完整
@@ -97,22 +172,35 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
       setToast('请先阅读并勾选三份协议')
       return
     }
-    // 原型演示：始终弹摄像头权限框 → 进入人脸识别页，每一步都可演示
-    setCameraDialogOpen(true)
-  }
-
-  const handleCameraAllow = () => {
-    setCameraDialogOpen(false)
-    // mock 预览数据在进入下一步时落库，后续步骤直接沿用
-    save()
-    // 进入企业法人人脸识别独立页面（带企业 KYC 进度条）
-    navigate(paths.meEnterpriseFace, { replace: false })
+    // 驳回后修改：点击「保存并下一步」即转草稿，需重新提交审核
+    if (status === 'rejected') {
+      revertEnterpriseKycToDraft(draft)
+      setToast('修改已保存为草稿，请重新提交审核')
+    } else {
+      save()
+    }
+    // 评审切换了任何非「跟随真实」的人脸结果，都强制重跑半屏演示
+    const forceFace = faceReview !== 'auto'
+    if (draft.legal.faceVerified && !forceFace) {
+      navigate(paths.meEnterpriseStepBank)
+      return
+    }
+    setFaceOpen(true)
+    startFace()
   }
 
   const handleLicenseChange = (files: string[]) => {
     update('license', { front: files })
     // 模拟 OCR：首次上传且企业名为空 → 自动填充全部
     if (files.length > 0 && !b.companyName?.trim()) {
+      // 重新识别出的法人与已通过人脸的身份不一致时，人脸结果失效需重做
+      if (
+        draft.legal.faceVerified &&
+        b.legalIdNo?.trim() &&
+        b.legalIdNo.trim() !== MOCK_OCR_RESULT.legalIdNo
+      ) {
+        update('legal', { faceVerified: false })
+      }
       update('baseInfo', {
         companyName: MOCK_OCR_RESULT.companyName,
         creditCode: MOCK_OCR_RESULT.creditCode,
@@ -125,7 +213,11 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
     }
   }
 
-  const footer = (
+  const footer = locked ? (
+    <Button block onClick={() => navigate(prevPath)}>
+      返回我的
+    </Button>
+  ) : (
     <div className="space-y-3">
       {/* 3 份协议合并为一个勾选框 */}
       <AgreementCheck
@@ -171,17 +263,31 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
     </div>
   )
 
+  const showReject =
+    searchParams.get('reject') === '1' ||
+    review.values.reject === 'show' ||
+    (review.values.reject !== 'none' &&
+      member.kycStatus === 'rejected' &&
+      rejectCategories.includes('base-info'))
+  const rejectReason =
+    member.kycRemark || '营业执照或法人信息与工商登记不一致，请核对后重新提交。'
+
   return (
     <>
       <EnterpriseKycStepPage step="base-info" completedIndices={completedIndices} footer={footer}>
-        {/* 温馨提示：内容区最上方 */}
-        <div className="rounded-lg bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          温馨提示：仅限珠宝、金银相关经营范围内的企业或个体工商户，详情请联系在线客服。
-        </div>
+        {locked ? (
+          <InlineNotice tone="info" title="资料审核中">
+            <p className="text-caption leading-relaxed">
+              企业资料正在审核中，暂不可修改。如需更正信息，请联系客服。
+            </p>
+          </InlineNotice>
+        ) : null}
 
-        <div className="rounded-lg bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          审核时效：提交后 1~3 个工作日完成审核；如被驳回，可修改资料后重新提交，不限次数。
-        </div>
+        {showReject ? (
+          <InlineNotice tone="danger" title="认证未通过">
+            <p className="text-caption leading-relaxed">{rejectReason}</p>
+          </InlineNotice>
+        ) : null}
 
         {/* 卡片 1：企业基本信息（营业执照 OCR + 企业字段） */}
         <Card padding="lg" className="space-y-4">
@@ -194,6 +300,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
           <PhotoUploader
             value={draft.license.front}
             onChange={handleLicenseChange}
+            readOnly={locked}
             max={1}
             columns={1}
             aspect="wide"
@@ -210,6 +317,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
               label="企业名称"
               required
               value={b.companyName}
+              disabled={locked}
               placeholder="OCR 自动识别或手动输入"
               onChange={(v) => update('baseInfo', { companyName: v })}
             />
@@ -217,6 +325,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
               label="统一社会信用代码"
               required
               value={b.creditCode}
+              disabled={locked}
               placeholder="18 位统一社会信用代码"
               maxLength={18}
               onChange={(v) => update('baseInfo', { creditCode: v.toUpperCase() })}
@@ -224,6 +333,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
             <SelectField
               label="企业类型"
               value={b.companyType}
+              disabled={locked}
               placeholder="请选择企业类型（选填）"
               options={[
                 { label: '有限责任公司', value: '有限责任公司' },
@@ -239,6 +349,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
             <FormField
               label="注册资本"
               value={b.capital}
+              disabled={locked}
               placeholder="例如：人民币 100 万元（选填）"
               onChange={(v) => update('baseInfo', { capital: v })}
             />
@@ -257,6 +368,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
             <PhotoUploader
               value={l.idFront}
               onChange={(v) => update('legal', { idFront: v })}
+              readOnly={locked}
               max={1}
               columns={1}
               aspect="wide"
@@ -267,6 +379,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
             <PhotoUploader
               value={l.idBack}
               onChange={(v) => update('legal', { idBack: v })}
+              readOnly={locked}
               max={1}
               columns={1}
               aspect="wide"
@@ -277,6 +390,7 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
             <PhotoUploader
               value={l.holdPhoto}
               onChange={(v) => update('legal', { holdPhoto: v })}
+              readOnly={locked}
               max={1}
               columns={1}
               aspect="wide"
@@ -294,21 +408,35 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
               label="姓名"
               required
               value={b.legalName}
+              disabled={locked}
               placeholder="OCR 自动识别或手动输入"
-              onChange={(v) => update('baseInfo', { legalName: v })}
+              onChange={(v) => {
+                if (draft.legal.faceVerified && v.trim() !== b.legalName.trim()) {
+                  update('legal', { faceVerified: false })
+                }
+                update('baseInfo', { legalName: v })
+              }}
             />
             <FormField
               label="身份证号"
               required
               value={b.legalIdNo}
+              disabled={locked}
               placeholder="18 位身份证号"
               maxLength={18}
-              onChange={(v) => update('baseInfo', { legalIdNo: v.toUpperCase() })}
+              onChange={(v) => {
+                const nextId = v.toUpperCase()
+                if (draft.legal.faceVerified && nextId.trim() !== b.legalIdNo.trim()) {
+                  update('legal', { faceVerified: false })
+                }
+                update('baseInfo', { legalIdNo: nextId })
+              }}
             />
             <FormField
               label="手机号"
               required
               value={b.legalPhone}
+              disabled={locked}
               placeholder="11 位手机号"
               inputMode="numeric"
               maxLength={11}
@@ -318,17 +446,75 @@ export function EnterpriseStepBaseInfoPage({ forceEmpty = false }: { forceEmpty?
         </Card>
       </EnterpriseKycStepPage>
 
-      {/* 摄像头权限确认框 */}
-      <ConfirmDialog
-        open={cameraDialogOpen}
-        title="需要调用摄像头"
-        description="下一步将进入人脸识别页面，系统需要申请摄像头权限以完成法人人脸核验。"
-        icon={<Camera className="text-gold-600" size={28} />}
-        confirmText="允许"
-        cancelText="暂不允许"
-        onConfirm={handleCameraAllow}
-        onClose={() => setCameraDialogOpen(false)}
-      />
+      {/* 法人人脸识别半屏：失败轻提示停留本页，成功写回草稿进入对公账户 */}
+      <BottomSheet
+        open={faceOpen}
+        onClose={() => {
+          clearFaceTimers()
+          setFaceOpen(false)
+        }}
+        title="法人人脸识别"
+        subtitle="请将法人面部置于框内，按提示完成动作"
+      >
+        <div className="relative mx-auto aspect-square w-full max-w-64 overflow-hidden rounded-lg bg-ink-900">
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div
+              className={cn(
+                'flex h-44 w-36 items-center justify-center rounded-full border-2 border-dashed border-paper/50',
+                faceStage === 'scanning' && 'animate-pulse',
+              )}
+            >
+              <ScanFace size={52} strokeWidth={1.2} className="text-paper/40" aria-hidden="true" />
+            </div>
+          </div>
+          {faceStage === 'scanning' ? (
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900 via-ink-900/85 to-transparent px-4 pb-5 pt-10 text-center">
+              <p className="text-body-strong text-paper">
+                {faceStep === 0 ? '请将法人面部置于框内' : `请${FACE_STEPS[faceStep]}`}
+              </p>
+              <p className="mt-1 text-caption text-paper/70">保持光线充足，面部不要离开识别框</p>
+            </div>
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary">
+                <Check size={28} className="text-primary-foreground" aria-hidden="true" />
+              </span>
+              <p className="text-body-strong text-paper">识别成功</p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex items-center justify-center gap-8">
+          {FACE_STEPS.map((label, index) => (
+            <div key={label} className="flex flex-col items-center gap-1.5">
+              <span
+                className={cn(
+                  'flex h-7 w-7 items-center justify-center rounded-full text-caption',
+                  index <= faceStep || faceStage === 'success'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-surface-2 text-subtle-foreground',
+                )}
+              >
+                {index < faceStep || faceStage === 'success' ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  index + 1
+                )}
+              </span>
+              <span
+                className={cn(
+                  'text-caption',
+                  index === faceStep && faceStage === 'scanning'
+                    ? 'text-foreground'
+                    : 'text-subtle-foreground',
+                )}
+              >
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </BottomSheet>
 
       <Toast open={!!toast} message={toast ?? ''} onClose={() => setToast(null)} />
     </>

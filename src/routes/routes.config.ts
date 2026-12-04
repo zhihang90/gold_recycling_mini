@@ -35,6 +35,8 @@ export interface AppRoute {
   tab?: AppTab
   /** 路由存在但从演示菜单隐藏 */
   hidden?: boolean
+  /** 依赖前置流程状态的步骤页 */
+  flowStep?: boolean
 }
 
 const TAB_ICONS: Record<TabIconName, ComponentType<TabIconProps>> = {
@@ -79,6 +81,7 @@ export const APP_ROUTES: AppRoute[] = ROUTE_MANIFEST.map((route) => ({
   order: route.order,
   menuPath: route.menuPath,
   hidden: route.hidden,
+  flowStep: route.flowStep,
   tab: route.tab
     ? {
         label: route.tab.label,

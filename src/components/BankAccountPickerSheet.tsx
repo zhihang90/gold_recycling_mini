@@ -20,7 +20,7 @@ export function BankAccountPickerSheet({
   onConfirm,
   onBind,
   title = '选择收款方式',
-  emptyHint = '还没有绑定银行卡，绑定后回收款将打入该账户',
+  emptyHint = '还没有绑定银行卡，绑定后提现将打入该账户',
 }: {
   open: boolean
   onClose: () => void

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ASSAY_IMAGES } from './data'
 import { GuideFooter, GuidePage, Section } from './shared'
 
-/** 黄金回收 · 报价与估价域 */
+/** 报价与估价域 */
 export function QuoteGuidePage() {
   const [quoteExplain, setQuoteExplain] = useState(false)
   const [itemPreviewOpen, setItemPreviewOpen] = useState(false)

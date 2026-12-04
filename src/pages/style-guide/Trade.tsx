@@ -10,7 +10,7 @@ const LOCATIONS: LocationOption[] = [
   { key: 'caitian', label: '彩田工业园', detail: '广东省 深圳市 福田区 彩田路7006号' },
 ]
 
-/** 黄金回收 · 交易与收货域 */
+/** 交易与收货域 */
 export function TradeGuidePage() {
   const [photos, setPhotos] = useState<string[]>([])
   const [invoices, setInvoices] = useState<string[]>([])
@@ -39,12 +39,12 @@ export function TradeGuidePage() {
             {
               label: '优惠券抵扣',
               value: -90.8,
-              hint: '黄金邮寄回收服务费折扣券（4.5 折）',
+              hint: '黄金邮寄服务费折扣券（4.5 折）',
               tone: 'muted',
             },
           ]}
           total={{
-            label: '总回收价',
+            label: '总金额',
             value: 8179.6,
             badge: <Badge tone="warning">预估</Badge>,
             note: '以上为预估价格',
@@ -116,8 +116,8 @@ export function TradeGuidePage() {
               key: 'definition',
               title: '第一条 相关定义',
               paragraphs: [
-                '1.1 「转转」指本协议项下提供回收服务的平台运营方。',
-                '1.2 「熔检」指对回收物品进行破坏性检测，检测后品相不可还原。',
+                '1.1 「转转」指本协议项下提供黄金交易服务的平台运营方。',
+                '1.2 「熔检」指对黄金制品进行破坏性检测，检测后品相不可还原。',
               ],
             },
             {
@@ -168,8 +168,8 @@ export function TradeGuidePage() {
             key: 'freight',
             title: '① 运费说明',
             items: [
-              '邮寄回收过程中运费按固定标准收取：广东省内 18 元/单，省外 23 元/单。',
-              '保价金额为您预估回收金额的千分之一，确认下单即认可该标准，双方按此标准结算。',
+              '邮寄过程中运费按固定标准收取：广东省内 18 元/单，省外 23 元/单。',
+              '保价金额为您预估金额的千分之一，确认下单即认可该标准，双方按此标准结算。',
             ],
           },
           {

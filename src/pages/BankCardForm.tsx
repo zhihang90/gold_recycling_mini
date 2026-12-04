@@ -240,7 +240,7 @@ export function BankCardFormPage() {
           </span>
         }
         title="温馨提示"
-        description="请使用本人一类储蓄卡收款。若使用二类卡，单日入账可能受 1 万元限额影响，导致大额回收款需要分多日到账。"
+        description="请使用本人一类储蓄卡收款。若使用二类卡，单日入账可能受 1 万元限额影响，导致大额提现需要分多日到账。"
         confirmOnly
         confirmText={tipSeconds > 0 ? `我知道了（${tipSeconds}s）` : '我知道了'}
         confirmDisabled={tipSeconds > 0}
@@ -256,7 +256,7 @@ export function BankCardFormPage() {
           </span>
         }
         title="添加成功"
-        description="您已成功添加银行卡，回收款将默认打入该账户。"
+        description="您已成功添加银行卡，提现将默认打入该账户。"
         confirmOnly
         confirmText="我知道了"
         onConfirm={() => navigate(paths.meAccounts, { replace: true })}

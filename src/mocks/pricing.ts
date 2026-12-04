@@ -53,14 +53,6 @@ export function enterpriseSalePriceOf(grams: number, livePrice = currentGoldPric
   return round2(grams * (livePrice + enterpriseFeePerGram(grams)))
 }
 
-/** 回收服务费：按实时金价的 2% 扣减 */
-const RECYCLE_SERVICE_RATE = 0.02
-
-/** 回收价 = 实时金价 ×（1 - 服务费比例） */
-export function recyclePriceOf(livePrice = currentGoldPrice()) {
-  return round2(livePrice * (1 - RECYCLE_SERVICE_RATE))
-}
-
 // ---- 实时金价订阅：首个订阅者启动统一节拍，页面隐藏时暂停 ----
 
 const listeners = new Set<() => void>()

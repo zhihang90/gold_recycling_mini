@@ -35,15 +35,6 @@ const MARKET_QUOTES: Quote[] = [
     prevClose: 664.4,
   },
   {
-    code: 'platform-recycle',
-    name: '平台金条回购价',
-    unit: '元/克',
-    precision: 2,
-    basePrice: 655.8,
-    open: 652.6,
-    prevClose: 652.1,
-  },
-  {
     code: 'silver',
     name: '白银',
     unit: '元/克',

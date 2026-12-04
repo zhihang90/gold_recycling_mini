@@ -27,7 +27,7 @@ export const INK = [
 
 export const TYPE_SCALE = [
   { role: 'display 36', sample: '¥ 1,286.50', className: 'text-display tabular' },
-  { role: 'title 28', sample: '今日回收价', className: 'text-title' },
+  { role: 'title 28', sample: '今日金价', className: 'text-title' },
   { role: 'section 21', sample: '检测流程', className: 'text-section' },
   { role: 'card-title 16', sample: '足金 999 手镯', className: 'text-card-title' },
   { role: 'body 14', sample: '按实测克重结算，服务费单独列示', className: 'text-body' },

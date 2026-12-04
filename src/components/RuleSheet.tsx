@@ -18,7 +18,7 @@ export interface RuleSection {
 }
 
 /**
- * 规则弹层：运费 / 保险 / 不支持回收范围等长规则，分节 + 有序列表 + 可选表格。
+ * 规则弹层：运费 / 保险等长规则，分节 + 有序列表 + 可选表格。
  * 底部默认「我知道了」；需要自定义操作时传 footer 覆盖。
  */
 export function RuleSheet({

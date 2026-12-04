@@ -41,7 +41,7 @@ export function FormGuidePage() {
 
       <Section title="选择框 SelectField">
         <SelectField
-          label="回收品类"
+          label="品类"
           value={category}
           onChange={setCategory}
           options={CATEGORY_OPTIONS}
@@ -97,7 +97,7 @@ export function FormGuidePage() {
 
       <Section title="选择弹层 PickerSheet">
         <ListItem
-          title="回收品类"
+          title="品类"
           description={selectedCategory?.description ?? '用于演示单选确认制'}
           right={selectedCategory?.label ?? '请选择'}
           showArrow
@@ -114,7 +114,7 @@ export function FormGuidePage() {
       <PickerSheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="选择回收品类"
+        title="选择品类"
         options={CATEGORY_OPTIONS}
         value={category}
         onConfirm={setCategory}

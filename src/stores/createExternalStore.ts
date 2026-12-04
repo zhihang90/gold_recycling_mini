@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /**
  * 轻量外部 store：页面用 useStore() 订阅，动作直接调用返回的方法。
- * 回收流程的状态（估价草稿、检测进度）在业务页面落地时再用，不引入额外状态库。
+ * 业务流程状态在页面落地时按需使用，不引入额外状态库。
  */
 export function createExternalStore<T>(initial: T) {
   let state = initial

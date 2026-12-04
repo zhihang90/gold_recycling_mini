@@ -8,7 +8,7 @@ import { BottomSheet } from './BottomSheet'
 import { Button } from './Button'
 
 /**
- * 地址选择抽屉：买金提交订单与黄金回收估价共用。
+ * 地址选择抽屉：买金提交订单等场景共用。
  * 空态时显示提示 + 底部添加入口；有地址时正常列出并高亮当前选中项。
  */
 export function AddressPickerSheet({

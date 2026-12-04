@@ -17,7 +17,7 @@ export interface BankAccount {
 /** 业务规则：单个用户最多绑定 5 张银行卡 */
 export const MAX_BANK_ACCOUNTS = 5
 
-/** 首期默认账户：与回收订单详情中的收款账号保持一致 */
+/** 首期默认账户：用于提现到账的收款账号 */
 const SEED_ACCOUNTS: BankAccount[] = [
   {
     id: 'bank-pingan',

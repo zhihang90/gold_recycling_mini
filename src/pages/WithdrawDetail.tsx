@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatDateTime } from '@/lib/money'
 import { useDemoScene } from '@/lib/useDemoScene'
 import { useReviewState } from '@/lib/useReviewState'
+import { readMember } from '@/mocks/member'
 import {
   DEMO_WITHDRAW_ORDERS,
   SAMPLE_WITHDRAW_ORDER,
@@ -103,6 +104,7 @@ export function WithdrawDetailPage() {
         ? DEMO_STATUS[demo]
         : order.status
   const meta = STATUS_META[status]
+  const isEnterprise = readMember()?.customerType === 'enterprise'
   const supportPath = `${routePath('support.chat')}?demo=chat`
   const arrived = order.arrivedAmount.toFixed(2)
 
@@ -121,14 +123,20 @@ export function WithdrawDetailPage() {
             </Button>
           </div>
         ) : status === 'failed' ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" block onClick={() => navigate(paths.meAccounts)}>
-              更换银行卡
-            </Button>
+          isEnterprise ? (
             <Button block onClick={() => navigate(paths.meWithdraw)}>
               重新提现
             </Button>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="secondary" block onClick={() => navigate(paths.meAccounts)}>
+                更换银行卡
+              </Button>
+              <Button block onClick={() => navigate(paths.meWithdraw)}>
+                重新提现
+              </Button>
+            </div>
+          )
         ) : (
           <Button variant="secondary" block onClick={() => navigate(supportPath)}>
             联系客服
@@ -146,7 +154,7 @@ export function WithdrawDetailPage() {
           {status === 'success'
             ? `${arrived} 元已到账${order.bank}（尾号 ${order.cardTail}）`
             : status === 'failed'
-              ? `${arrived} 元已回到余额，可更换银行卡重试`
+              ? `${arrived} 元已回到余额，${isEnterprise ? '可重新提现' : '可更换银行卡重试'}`
               : '通常实时到账，最迟 2 小时内'}
         </p>
       </Card>

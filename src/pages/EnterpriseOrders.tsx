@@ -40,7 +40,7 @@ function resolveEnterpriseFilter(value: string): 'all' | EnterpriseOrderStatus {
 }
 
 /**
- * 企业订单列表：只有企业购金订单，没有回收订单，
+ * 企业订单列表：只有企业购金订单，
  * 筛选包含全部 / 待支付 / 待提货 / 已提货 / 已取消，与个人订单列表完全分开。
  */
 export function EnterpriseOrdersPage() {

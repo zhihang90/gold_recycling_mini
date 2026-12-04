@@ -134,7 +134,7 @@ export function BankAccountsPage() {
           <EmptyState
             icon={CreditCard}
             title="还没有收款账户"
-            description="添加本人银行卡后，回收款将默认打入该账户。"
+            description="添加本人银行卡后，提现将默认打入该账户。"
             action={
               <Button onClick={goAdd} className="mt-4">
                 添加银行卡
@@ -146,7 +146,7 @@ export function BankAccountsPage() {
           accounts.length > 0 ? (
             <div className="space-y-2">
               <p className="text-center text-caption text-subtle-foreground">
-                最多可添加 {MAX_BANK_ACCOUNTS} 张银行卡，回收款默认打入标有「默认」的账户
+                最多可添加 {MAX_BANK_ACCOUNTS} 张银行卡，提现将默认打入标有「默认」的账户
               </p>
               <Button
                 size="lg"
@@ -222,7 +222,7 @@ export function BankAccountsPage() {
           target
             ? accounts.length === 1
               ? `确定删除${target.bank}（尾号 ${tailNo(target.cardNo)}）吗？删除后将没有可用的收款账户。`
-              : `确定删除${target.bank}（尾号 ${tailNo(target.cardNo)}）吗？删除后回收款将打入剩余的默认账户。`
+              : `确定删除${target.bank}（尾号 ${tailNo(target.cardNo)}）吗？删除后提现将打入剩余的默认账户。`
             : ''
         }
         confirmText="删除"

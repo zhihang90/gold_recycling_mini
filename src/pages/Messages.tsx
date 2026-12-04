@@ -8,7 +8,7 @@ import {
   TextLink,
   Toast,
 } from '@/components'
-import { Bell, CircleChevronRight, Gavel, Headset, Package, Radio, Wallet } from 'lucide-react'
+import { Bell, CircleChevronRight, Headset, Package, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -34,8 +34,6 @@ import { messageDetailPath } from '@/routes/paths'
 /** 分类视觉：图标与强调色（UI 层，不进 mock） */
 const CATEGORY_META: Record<MessageCategory, { icon: LucideIcon; tone: string }> = {
   order: { icon: Package, tone: 'text-info' },
-  live: { icon: Radio, tone: 'text-violet' },
-  quote: { icon: Gavel, tone: 'text-warning' },
   fund: { icon: Wallet, tone: 'text-gold-700' },
   service: { icon: Headset, tone: 'text-primary' },
   system: { icon: Bell, tone: 'text-muted-foreground' },
@@ -316,8 +314,6 @@ export function MessagesPage() {
     reviewFilter !== 'auto'
       ? (reviewFilter as MessageFilter)
       : rawFilter === 'order' ||
-          rawFilter === 'live' ||
-          rawFilter === 'quote' ||
           rawFilter === 'fund' ||
           rawFilter === 'service' ||
           rawFilter === 'system' ||

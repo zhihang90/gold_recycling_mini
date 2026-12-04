@@ -5,6 +5,8 @@ interface PrototypeMenuItem {
   path: string
   /** 角色标签：个人 / 企业 / 公共，用于区分同名页面 */
   audience: RouteAudience
+  /** 依赖前置流程状态的步骤页 */
+  flowStep?: boolean
 }
 
 /** 左栏二级分组；页面未配置 section 时归入无标题分组 */
@@ -34,7 +36,12 @@ export const PROTOTYPE_MENU: PrototypeMenuGroup[] = ROUTE_GROUPS.map((title) => 
     .forEach((route) => {
       const section = sections.find((item) => item.title === route.section)
       const entries: PrototypeMenuItem[] = [
-        { label: route.label, path: route.menuPath ?? route.path, audience: route.audience },
+        {
+          label: route.label,
+          path: route.menuPath ?? route.path,
+          audience: route.audience,
+          flowStep: route.flowStep,
+        },
       ]
 
       if (section) {

@@ -4,6 +4,9 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# 文档 ↔ 原型一致性门禁：路由漂移 / 漏文档会在构建前阻断
+node "$ROOT/../scripts/check-spec-sync.mjs"
+
 rm -rf "$ROOT/dist"
 NODE_ENV=production npx vite build --outDir "$ROOT/dist" --emptyOutDir
 

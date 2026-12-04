@@ -1,15 +1,22 @@
 import { BadgeCheck } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 
 import { Button, Card, EnterpriseKycStepPage } from '@/components'
 import { useEnterpriseKyc } from '@/hooks/useEnterpriseKyc'
 import { MOCK_ENTERPRISE_KYC } from '@/mocks/member'
-import { routePath } from '@/routes/paths'
+import { paths, routePath } from '@/routes/paths'
 
-/** 企业认证结果页：静态成功页，直接进入即展示全部步骤完成。 */
+/** 企业认证成功页：只展示已认证结果，审核中/驳回等状态由流程页承接。 */
 export function EnterpriseKycStatusPage() {
   const navigate = useNavigate()
-  const { member } = useEnterpriseKyc()
+  const { member, submitted } = useEnterpriseKyc()
+  const status = submitted ?? (member?.enterpriseKyc ? 'draft' : 'unstarted')
+
+  // 未认证时回到企业认证 hub，由其分流到对应步骤
+  if (status !== 'passed') {
+    return <Navigate to={paths.meEnterpriseAuth} replace />
+  }
+
   const base = member?.enterpriseKyc?.baseInfo ?? MOCK_ENTERPRISE_KYC.baseInfo
   const verifiedAt = new Date(member?.kycSubmitAt ?? Date.now()).toLocaleDateString('zh-CN', {
     year: 'numeric',
@@ -19,8 +26,8 @@ export function EnterpriseKycStatusPage() {
 
   return (
     <EnterpriseKycStepPage
-      step="submit"
-      completedIndices={[0, 1, 2, 3, 4]}
+      step="complete"
+      completedIndices={[0, 1, 2, 3]}
       footer={null}
       showCurrentCompleted
     >
@@ -29,11 +36,8 @@ export function EnterpriseKycStatusPage() {
           <BadgeCheck size={38} className="text-success" />
         </div>
         <div className="space-y-1">
-          <p className="text-body-lg font-semibold text-foreground">认证成功</p>
+          <p className="text-body-lg font-semibold text-foreground">已认证</p>
           <p className="text-body font-medium text-foreground">{base.companyName}</p>
-          <p className="text-caption text-subtle-foreground leading-relaxed">
-            已完成企业实名认证，企业专属权益已开通。
-          </p>
         </div>
         <p className="text-caption text-subtle-foreground">认证时间：{verifiedAt}</p>
       </Card>

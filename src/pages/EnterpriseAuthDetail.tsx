@@ -8,36 +8,39 @@ const DEMO_KYC_VERIFIED_AT = new Date('2026-11-20T10:32:00').getTime()
 
 const KYC_STATUS_META = {
   unstarted: { label: '未提交', className: 'bg-surface-2 text-muted-foreground' },
-  pending: { label: '待审核', className: 'bg-surface-2 text-muted-foreground' },
-  reviewing: { label: '审核中', className: 'bg-surface-2 text-muted-foreground' },
-  manual: { label: '人工审核', className: 'bg-surface-2 text-muted-foreground' },
+  draft: { label: '草稿', className: 'bg-surface-2 text-muted-foreground' },
+  pending: { label: '待初审', className: 'bg-surface-2 text-muted-foreground' },
+  reviewing: { label: '初审中', className: 'bg-surface-2 text-muted-foreground' },
+  'pending-bank': { label: '待打款验证', className: 'bg-primary-soft text-primary' },
   rejected: { label: '已驳回', className: 'bg-destructive/10 text-destructive' },
   passed: { label: '已认证', className: 'bg-primary-soft text-primary' },
 } as const
 
 const KYC_STATUS_NOTICE = {
   unstarted: '企业资料尚未提交，完成企业认证后才可以对公购金。',
-  pending: '资料已提交，等待平台受理。',
-  reviewing: '资料审核中，预计 1–2 个工作日完成审核。',
-  manual: '资料进入人工审核，请留意客户经理来电。',
-  rejected: '企业资料未通过审核，请根据驳回原因修改后重新提交。',
+  draft: '企业资料尚未提交初审，请继续完成认证。',
+  pending: '资料已提交，等待平台初审。',
+  reviewing: '平台正在初审，预计 1–3 个工作日完成。',
+  'pending-bank': '初审已通过，等待平台发起打款；收到款项后请回填金额完成验证。',
+  rejected: '企业资料未通过初审，请按驳回问题类别修改后重新提交。',
   passed: '',
 } as const
 
 /** 企业实名认证详情：只读展示企业主体、法人与对公账户信息 */
 export function EnterpriseAuthDetailPage() {
+  const member = readMember()
   const review = useReviewState('me.enterprise.detail')
+  const autoStatus = member?.kycStatus ?? 'passed'
   const status =
     review.values.status === 'auto' || !review.values.status
-      ? 'passed'
+      ? autoStatus
       : (review.values.status as keyof typeof KYC_STATUS_META)
   const meta = KYC_STATUS_META[status]
-  const member = readMember()
-  /** 流程提交通过 → 展示表单落库数据；直接进入（菜单/未认证）→ 展示 mock 兜底 */
-  const savedKyc = member?.kycStatus === 'passed' ? member.enterpriseKyc : undefined
+  /** 已提交 → 展示表单落库数据；直接进入（菜单/未认证）→ 展示 mock 兜底 */
+  const savedKyc = member?.enterpriseKyc ?? undefined
   const kyc = savedKyc ?? withEnterpriseMock(member?.enterpriseKyc ?? null)
   const verifiedAt =
-    member?.kycStatus === 'passed' && member.kycSubmitAt ? member.kycSubmitAt : DEMO_KYC_VERIFIED_AT
+    member?.kycSubmitAt ?? DEMO_KYC_VERIFIED_AT
 
   return (
     <DetailPage title="企业认证详情">

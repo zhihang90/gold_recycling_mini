@@ -22,9 +22,6 @@ export const paths = {
   checkoutSuccess: routePath('checkout.success'),
   orders: routePath('orders'),
   messages: routePath('messages'),
-  orderRecycle: {
-    review: routePath('orders.recycle.review'),
-  },
   me: routePath('me'),
   meProfile: routePath('me.profile'),
   meAbout: routePath('me.about'),
@@ -42,7 +39,6 @@ export const paths = {
   meEnterpriseAuth: routePath('me.enterprise'),
   meEnterpriseAuthDetail: routePath('me.enterprise.detail'),
   meEnterpriseStepBaseInfo: routePath('me.enterprise.base-info'),
-  meEnterpriseFace: routePath('me.enterprise.face'),
   meEnterpriseStepBank: routePath('me.enterprise.bank'),
   meEnterpriseBankVerify: routePath('me.enterprise.bankVerify'),
   meKycStatus: routePath('me.enterprise.status'),
@@ -50,13 +46,11 @@ export const paths = {
   meAgreementAmlEnterprise: routePath('me.agreement.enterprise.aml'),
   meAgreementPrivacyEnterprise: routePath('me.agreement.enterprise.privacy'),
   meAccounts: routePath('me.accounts'),
+  meEnterpriseAccount: routePath('me.enterpriseAccount'),
   meAccountForm: routePath('me.accountForm'),
   login: routePath('login'),
   loginAgreementService: routePath('login.agreement.service'),
   loginAgreementPrivacy: routePath('login.agreement.privacy'),
-  quote: routePath('quote'),
-  quoteAgreement: routePath('quote.agreement'),
-  submitResult: routePath('quote.submitResult'),
   ship: {
     addresses: routePath('ship.addresses'),
     addressForm: routePath('ship.addressForm'),
@@ -87,11 +81,6 @@ export function orderDetailPath(orderId: string) {
 /** 企业订单详情：企业订单列表唯一入口。 */
 export function enterpriseOrderDetailPath(orderId: string) {
   return routePath('orders.enterprise.detail').replace(':orderId', orderId)
-}
-
-/** 回收订单详情：复用已注册状态页的路径前缀，仅替换状态段。 */
-export function recycleOrderDetailPath(status: string) {
-  return routePath('orders.recycle.review').replace(/[^/]+$/, status)
 }
 
 /** 消息详情：消息中心卡片点击进入。 */

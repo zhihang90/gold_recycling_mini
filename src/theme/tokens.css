@@ -7,7 +7,6 @@
  * - 中性：暖墨 ink-*
  *
  * 页面只允许引用这里的变量、或 @theme 映射出的 Tailwind 类；禁止裸 hex、禁止任意字号。
- * 回收业务的状态色（待寄出 / 检测中 / 待确认报价 / 结算中 …）在业务页面落地时新增到独立文件。
  */
 :root,
 :root.light {
@@ -229,7 +228,7 @@
   --color-nav-bar-border: var(--nav-bar-border);
 
   /* ---- 字号语义角色（6 档：36/28/21/16/14/12） ---- */
-  /* 回收报价主数字 */
+  /* 主数字 / 大字号展示 */
   --text-display: 36px;
   --text-display--line-height: 54px;
   --text-display--font-weight: 600;

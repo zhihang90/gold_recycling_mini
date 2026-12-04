@@ -37,7 +37,7 @@ export function SummaryActionBar({
 }: {
   /** 金额上方的小字，如「共 3 件商品」 */
   caption?: ReactNode
-  /** 金额前的行内说明，如「合计」「预估回收价」 */
+  /** 金额前的行内说明，如「合计」「应付金额」 */
   label?: ReactNode
   amount: number | null
   prefix?: string

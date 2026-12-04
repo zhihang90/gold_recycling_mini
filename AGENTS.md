@@ -36,7 +36,7 @@
 - 一级页 `TabPage`、二级页 `DetailPage`、列表页 `ListPage`；不手拼外层与间距。
 - 独立全屏结果页（提交成功 / 失败、完成态等）必须单独在 `manifest.ts` 注册路由，不得在流程页内用 `submitted` 之类的状态切换整页；跨页数据写入 sessionStorage 快照，直达 / 刷新时给空态兜底。
 - Tab 标签、Tab 顺序与桌面左栏菜单只由 `routes.config.ts` 派生。
-- 所有有独立路由的页面都必须出现在桌面左栏菜单中（评审不漏页）；带动态参数的路由用 `menuPath` 指定可用的示例入口；分组按业务流程归类，不把订单、账户混在同一组。
+- 所有有独立路由的页面都必须出现在桌面左栏菜单中（评审不漏页）；带动态参数的路由用 `menuPath` 指定可用的示例入口；分组按业务流程归类，不把订单、账户混在同一组；同时必须在对应模块文档 `docs/live-spec/content/<module>.md` 的 front matter `routes` 中登记（`spec:check` 校验，漏登会阻断构建）。
 - 依赖前置数据的页面支持 `?demo=<scene>` 直达样例状态（`useDemoScene`），左栏 `menuPath` 直接带上该参数；demo 首屏只读样例，不依赖上一步留下的存储。
 - 桌面评审状态：页面内可切换的运行时状态（登录 / 认证 / 空态 / 订单状态 / 弹层态等）统一登记在 `src/routes/reviewStates.ts` 的 `REVIEW_STATES`，页面用 `useReviewState('route.id')` 读取；仅桌面端生效（手机端回落到组默认值），通过 `rv_<group>` URL 参数与 sessionStorage 驱动，状态间互斥用 `disabledWhen` 声明。新页面有可切换状态时走这套机制，不要在页面内自造状态开关。
 - 按钮只用 `Button`（primary / secondary / tertiary / text / danger；lg / md / sm / icon）、`buttonStyles()` 与 `IconButton`；卡片只用 `Card` 的内边距档位；分类 / 筛选用 `Chip`，不用 `Button` 覆写胶囊。
@@ -55,8 +55,9 @@
 
 ## 6. 交付自检
 
-`npm run verify`（typecheck + lint + ui:check + routes:check + build）、`npm run visual:check`、`npm run verify:full`。
+`npm run verify`（typecheck + lint + ui:check + routes:check + **spec:check** + build）、`npm run visual:check`、`npm run verify:full`。
 
+- **文档 ↔ 原型一致性（`spec:check`，硬阻断）**：文档是唯一事实源，任何业务 / 路由 / 状态变更先改 `docs/live-spec/content/*.md`（front matter `routes` + 正文），再同步原型；禁止「原型先改、文档回头再说」。`spec:check` 在构建前阻断两类漂移：① 文档声明的路由原型不存在；② 原型存在的路由未被任何文档声明（白名单除外）。新增页面必须在对应模块文档登记 `routes`；刻意不写业务文档的页面（登录、style-guide）加入共享脚本 `../scripts/check-spec-sync.mjs` 的 `ALLOWLIST`，不得用白名单掩盖真实漏文档。
 - `ui:check` 例外只允许单行 `// ui-allow`；视觉基线变更确认后再 `visual:update`。
 - `ui:check` 额外拦截：`Button` 内 `rounded-full` / 金色实底、`bg-gold-800|900`、页面本地 `const *STATUS_TONE`。
 - 产物抽查：`dist/assets/*.css` 中 `@layer` 为 0 次；`dist/index.html` 含 `build-stamp` 与 `?v=`。
