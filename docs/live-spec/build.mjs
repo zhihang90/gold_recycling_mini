@@ -14,14 +14,15 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
-import { preRenderAll } from './pre-render.mjs'
+import { preRenderAll } from '../spec/pre-render.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
 const DIST = path.join(ROOT, 'dist')
 const SPEC_DIR = path.join(DIST, 'spec')
-const CONTENT_DIR = path.join(HERE, 'content')
-const VENDOR_DIR = path.join(HERE, 'vendor')
+// 文档统一仓 gold-spec 以 submodule 形式挂在 docs/spec
+const CONTENT_DIR = path.join(ROOT, 'docs', 'spec', 'content')
+const VENDOR_DIR = path.join(ROOT, 'docs', 'spec', 'vendor')
 
 /** 模块分组顺序，只影响面板下拉与上一/下一模块 */
 const GROUP_ORDER = {
@@ -65,7 +66,7 @@ function parseFrontMatter(raw) {
       data[key].push(listItem[1].trim())
       continue
     }
-    const pair = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line)
+    const pair = /^([A-Za-z][\w.-]*):\s*(.*)$/.exec(line)
     if (pair) {
       key = pair[1]
       data[key] = pair[2].trim()
@@ -142,17 +143,34 @@ function routeExists(route, manifestPaths) {
   return false
 }
 
+/** 递归收集 content/ 下所有 .md（含 user/ admin/ 子目录；合并后扁平仍兼容） */
+async function readMdRecursive(dir) {
+  const out = []
+  const walk = async (d) => {
+    for (const entry of await readdir(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name)
+      if (entry.isDirectory()) await walk(full)
+      else if (entry.name.endsWith('.md')) out.push(full)
+    }
+  }
+  await walk(dir)
+  return out.sort()
+}
+
 async function loadModules(manifestPaths) {
-  const files = (await readdir(CONTENT_DIR)).filter((name) => name.endsWith('.md')).sort()
+  const files = await readMdRecursive(CONTENT_DIR)
   const modules = []
 
   for (const file of files) {
-    const raw = await readFile(path.join(CONTENT_DIR, file), 'utf8')
+    const raw = await readFile(file, 'utf8')
     const { data, body } = parseFrontMatter(raw)
     if (!data.id) fail(`${file} 缺少 front matter 字段 id`)
     if (!data.title) fail(`${file} 缺少 front matter 字段 title`)
 
-    const routes = Array.isArray(data.routes) ? data.routes : []
+    // 仅校验当前端路由：routes（两端共用）+ routes.user；routes.admin 忽略但正文完整渲染
+    const sharedRoutes = Array.isArray(data.routes) ? data.routes : []
+    const userRoutes = Array.isArray(data['routes.user']) ? data['routes.user'] : []
+    const routes = [...sharedRoutes, ...userRoutes]
     for (const route of routes) {
       if (!route.startsWith('/')) fail(`${file} 的 routes 必须以 / 开头：${route}`)
       if (!routeExists(route, manifestPaths)) {
@@ -249,7 +267,7 @@ async function main() {
   /** 文档资源独立版本号：只改面板或文档也要让浏览器重新取资源 */
   const stamp = `${appStamp}-${Date.now().toString(36)}`
 
-  await copyFile(path.join(HERE, 'shell/panel.css'), path.join(SPEC_DIR, 'panel.css'))
+  await copyFile(path.join(ROOT, 'docs', 'spec', 'shell', 'panel.css'), path.join(SPEC_DIR, 'panel.css'))
   await copyFile(path.join(HERE, 'shell/panel.js'), path.join(SPEC_DIR, 'panel.js'))
   await copyPrds(stamp)
 
