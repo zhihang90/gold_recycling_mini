@@ -12,6 +12,7 @@ import {
   PriceText,
   SegmentedTabs,
   Toast,
+  WalletOperationDialog,
 } from '@/components'
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
@@ -40,6 +41,8 @@ import {
   finishPaymentOrder,
 } from '@/mocks/paymentOrders'
 import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
+import { readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { cn } from '@/lib/utils'
 import { useReviewState } from '@/lib/useReviewState'
 import {
@@ -80,10 +83,12 @@ export function OrdersPage() {
   const [cancelId, setCancelId] = useState<string | null>(null)
   const [receiptId, setReceiptId] = useState<string | null>(null)
   const [payId, setPayId] = useState<string | null>(null)
+  const [walletGateOpen, setWalletGateOpen] = useState(false)
   const [logistics, setLogistics] = useState<LogisticsInfo | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   /** 钱包支付订单再次支付时，先校验可用余额 */
   const balance = useWalletBalance()
+  const walletBlock = getWalletOperationBlock(getWalletViewState(readMember()))
   /** 本次支付尝试生成的支付单 */
   const paymentIdRef = useRef<string | null>(null)
 
@@ -131,6 +136,10 @@ export function OrdersPage() {
 
   /** 立即支付：钱包订单余额不足时拦截，避免支付后扣款失败 */
   const startPay = (order: SalesOrder) => {
+    if (order.payMethod === 'wallet' && walletBlock) {
+      setWalletGateOpen(true)
+      return
+    }
     if (order.payMethod === 'wallet' && balance.available < salesTotal(order)) {
       setToast('钱包余额不足，请先充值后再支付')
       return
@@ -143,6 +152,11 @@ export function OrdersPage() {
 
   /** 支付成功：更新订单状态并进入统一的支付成功页 */
   const finishPay = (order: SalesOrder) => {
+    if (order.payMethod === 'wallet' && walletBlock) {
+      setPayId(null)
+      setWalletGateOpen(true)
+      return
+    }
     // 钱包支付的订单与确认页口径一致：扣减余额并写入余额变动明细
     if (order.payMethod === 'wallet') payWithWallet(salesTotal(order), order.id)
     if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'success')
@@ -482,6 +496,12 @@ export function OrdersPage() {
         onExpired={() => {
           if (payOrder) expirePay(payOrder.id)
         }}
+      />
+
+      <WalletOperationDialog
+        open={walletGateOpen}
+        block={walletBlock}
+        onClose={() => setWalletGateOpen(false)}
       />
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />

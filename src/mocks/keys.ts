@@ -46,6 +46,8 @@ export const STORAGE_KEYS = {
   RECHARGE_ORDER: 'gold-recycling.wallet-recharge-order',
   /** 钱包账户余额（充值到账后实时增加） */
   WALLET_BALANCE: 'gold-recycling.wallet-balance',
+  /** 个人钱包开通状态与申请进度（按账号分区持久化） */
+  WALLET_OPENING: 'gold-recycling.wallet-opening',
   /** 当前提现单（提交后详情页恢复） */
   WITHDRAW_ORDER: 'gold-recycling.wallet-withdraw-order',
   /** 发票记录（申请 / 已开） */

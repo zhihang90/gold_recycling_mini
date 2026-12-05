@@ -34,7 +34,7 @@ import {
   pickupAppointmentInDays,
 } from '@/mocks/enterprisePickup'
 import { maskPhone } from '@/mocks/addressBook'
-import { readMember } from '@/mocks/member'
+import { getAuthSummary, readMember } from '@/mocks/member'
 import { hasPayPassword } from '@/mocks/payPassword'
 import {
   currentGoldPrice,
@@ -180,6 +180,12 @@ export function BuyEnterpriseCheckoutPage() {
    * 如果已存在未过期的待支付订单，直接复用不重复创建。
    */
   const submit = () => {
+    const auth = getAuthSummary(member)
+    if (auth.identity !== 'enterprise' || auth.status !== 'passed') {
+      setToast('企业认证通过后可使用企业钱包付款')
+      if (auth.identity === 'enterprise') navigate(paths.meEnterpriseAuth)
+      return
+    }
     if (insufficient) {
       setToast(`钱包余额不足，还差 ¥${shortfall.toFixed(2)}，请先充值`)
       return

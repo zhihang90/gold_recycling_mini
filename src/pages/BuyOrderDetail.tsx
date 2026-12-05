@@ -15,6 +15,7 @@ import {
   PriceText,
   SupportFab,
   Toast,
+  WalletOperationDialog,
 } from '@/components'
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
@@ -48,6 +49,8 @@ import {
 } from '@/mocks/afterSales'
 import { closePaymentOrders, createPaymentOrder, finishPaymentOrder } from '@/mocks/paymentOrders'
 import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
+import { readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { paths, routePath } from '@/routes/paths'
 import { useReviewState } from '@/lib/useReviewState'
 
@@ -228,15 +231,21 @@ export function BuyOrderDetailView({
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [logisticsOpen, setLogisticsOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
+  const [walletGateOpen, setWalletGateOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   /** 钱包支付订单再次支付时，先校验可用余额 */
   const balance = useWalletBalance()
+  const walletBlock = getWalletOperationBlock(getWalletViewState(readMember()))
   /** 本次支付尝试生成的支付单 */
   const paymentIdRef = useRef<string | null>(null)
 
   const total = salesTotal(order)
   /** 立即支付：钱包订单余额不足时拦截 */
   const startPay = () => {
+    if (order.payMethod === 'wallet' && walletBlock) {
+      setWalletGateOpen(true)
+      return
+    }
     if (order.payMethod === 'wallet' && balance.available < total) {
       setToast('钱包余额不足，请先充值后再支付')
       return
@@ -298,6 +307,11 @@ export function BuyOrderDetailView({
   }
 
   const pay = () => {
+    if (order.payMethod === 'wallet' && walletBlock) {
+      setPayOpen(false)
+      setWalletGateOpen(true)
+      return
+    }
     // 钱包支付的订单与确认页口径一致：扣减余额并写入余额变动明细
     if (order.payMethod === 'wallet') payWithWallet(total, order.id)
     if (paymentIdRef.current) finishPaymentOrder(paymentIdRef.current, 'success')
@@ -517,6 +531,12 @@ export function BuyOrderDetailView({
       />
 
       <SupportFab />
+
+      <WalletOperationDialog
+        open={walletGateOpen}
+        block={walletBlock}
+        onClose={() => setWalletGateOpen(false)}
+      />
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />
     </DetailPage>

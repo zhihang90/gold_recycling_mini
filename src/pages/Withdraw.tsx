@@ -14,11 +14,13 @@ import {
   PaymentPasswordSheet,
   TextLink,
   Toast,
+  WalletOperationGate,
 } from '@/components'
 import { useDemoScene } from '@/lib/useDemoScene'
 import { useReviewState } from '@/lib/useReviewState'
 import { readBankAccounts, tailNo } from '@/mocks/bankAccounts'
 import { readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { createWithdrawOrder, debitWallet, useWalletBalance } from '@/mocks/wallet'
 import { paths } from '@/routes/paths'
 
@@ -29,6 +31,9 @@ export function WithdrawPage() {
   const demo = useDemoScene()
   const member = readMember()
   const isEnterprise = member?.customerType === 'enterprise'
+  const walletReview =
+    (location.state as { walletReview?: string } | null)?.walletReview ?? 'auto'
+  const walletBlock = getWalletOperationBlock(getWalletViewState(member, walletReview))
   const enterpriseBank = member?.enterpriseKyc?.bank
   const review = useReviewState('me.withdraw')
   const [allAccounts] = useState(readBankAccounts)
@@ -88,6 +93,16 @@ export function WithdrawPage() {
     else if (value === 'invalid') setAmount('abc')
     else if (value === 'insufficient') setAmount(String(Math.max(available + 1000, 1000)))
   }, [available, review.values.amount])
+
+  if (walletBlock) {
+    return (
+      <WalletOperationGate
+        title="提现"
+        block={walletBlock}
+        onBack={() => navigate(paths.meWallet, { state: location.state })}
+      />
+    )
+  }
 
   if (!accounts.length) {
     return (

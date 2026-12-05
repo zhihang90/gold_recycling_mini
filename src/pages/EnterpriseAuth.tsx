@@ -54,7 +54,7 @@ export function EnterpriseAuthPage() {
     const target =
       categories.length === 1 && categories[0] === 'bank'
         ? paths.meEnterpriseStepBank
-        : paths.meEnterpriseStepBaseInfo
+        : `${paths.meEnterpriseStepBaseInfo}?reject=1`
     return <Navigate to={target} replace />
   }
 

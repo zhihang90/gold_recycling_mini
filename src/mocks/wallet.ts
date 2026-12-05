@@ -27,9 +27,9 @@ interface WalletBalance {
   available: number
 }
 
-/** 未充值过的演示余额 */
+/** 新账号与未开通个人账号的余额均为 0；开通后由充值、退款等资金事件入账。 */
 const DEFAULT_WALLET_BALANCE: WalletBalance = {
-  available: 5821.5,
+  available: 0,
 }
 
 function readWalletBalance(): WalletBalance {
@@ -46,6 +46,11 @@ export const useWalletBalance = walletBalanceStore.useStore
 /** 充值到账：可用余额实时增加 */
 export function creditWallet(amount: number) {
   updateWalletBalance((prev) => prev.available + amount)
+}
+
+/** 账号播种或重置时同步内存与持久化余额。 */
+export function setWalletBalance(amount: number) {
+  updateWalletBalance(() => amount)
 }
 
 /** 提现成功：同步扣减可用余额 */

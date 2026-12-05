@@ -1,6 +1,8 @@
 import { STORAGE_KEYS } from './keys'
 import { readSession, writeSession } from './storage'
 import { enterpriseDemoData, individualDemoData } from './demoAccounts'
+import { resetPersonalWalletOpening } from './walletOpening'
+import { setWalletBalance } from './wallet'
 
 /**
  * 三账号数据播种。
@@ -14,13 +16,13 @@ import { enterpriseDemoData, individualDemoData } from './demoAccounts'
 type AccountSeedKind = 'individual' | 'enterprise' | 'new'
 
 const WALLET_BY_KIND: Record<AccountSeedKind, number> = {
-  individual: 5821.5,
+  individual: 0,
   enterprise: 200000,
   new: 0,
 }
 
 /** 样例数据版本：升级后强制刷新 A/B，避免老数据挡住新样例 */
-const SEED_VERSION = 6
+const SEED_VERSION = 7
 const SEED_VERSION_KEY = 'gold-recycling.seed-version'
 
 function readSeedVersion(): number {
@@ -46,8 +48,11 @@ export function seedAccountIfEmpty(kind: AccountSeedKind) {
   const outdated = readSeedVersion() < SEED_VERSION
   if (hasWallet && !(outdated && kind !== 'new')) return
 
-  writeSession(STORAGE_KEYS.WALLET_BALANCE, { available: WALLET_BY_KIND[kind] })
+  setWalletBalance(WALLET_BY_KIND[kind])
+  resetPersonalWalletOpening()
   writeSession(STORAGE_KEYS.CART, [])
+  // 个人 A 与新账号 C 初始无收款卡；企业账户沿用现有企业数据，不写个人卡分区。
+  if (kind !== 'enterprise') writeSession(STORAGE_KEYS.BANK_ACCOUNTS, [])
 
   if (kind === 'individual') {
     const data = individualDemoData()

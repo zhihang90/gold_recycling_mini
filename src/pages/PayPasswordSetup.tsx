@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ShieldAlert } from 'lucide-react'
 
-import { Button, Card, DetailPage, PayPasswordKeypad } from '@/components'
+import { Button, Card, DetailPage, PayPasswordKeypad, WalletOperationGate } from '@/components'
 import { useReviewState } from '@/lib/useReviewState'
 import { getAuthSummary, readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import {
   clearPayPasswordFaceVerified,
   hasPayPassword,
@@ -31,6 +32,7 @@ export function PayPasswordSetupPage() {
       : reviewAuth === 'verified'
         ? true
         : getAuthSummary(readMember()).status === 'passed'
+  const walletBlock = getWalletOperationBlock(getWalletViewState(readMember()))
   /** 真实状态快照：已有密码时一律按「修改」处理，保存后不翻转标题 */
   const [realChanging] = useState(
     () => hasPayPassword() || searchParams.get('mode') === 'change',
@@ -53,13 +55,13 @@ export function PayPasswordSetupPage() {
 
   // 修改密码未经过人脸（或已过期）：带回跳地址去人脸识别
   useEffect(() => {
-    if (!authenticated || !changing || faceVerified || step === 'done') return
+    if (!authenticated || walletBlock || !changing || faceVerified || step === 'done') return
     const query = new URLSearchParams({
       mode: 'change',
       redirect: `${routePath('me.payPassword')}?mode=change&redirect=${encodeURIComponent(redirect)}`,
     })
     navigate(`${routePath('me.payPasswordFace')}?${query.toString()}`, { replace: true })
-  }, [authenticated, changing, faceVerified, navigate, redirect, step])
+  }, [authenticated, changing, faceVerified, navigate, redirect, step, walletBlock])
 
   const handleEnter = (value: string) => {
     setFirst(value)
@@ -88,6 +90,10 @@ export function PayPasswordSetupPage() {
     setStep('done')
   }
 
+  if (authenticated && walletBlock) {
+    return <WalletOperationGate title="支付密码" block={walletBlock} />
+  }
+
   if (!authenticated) {
     const identity = getAuthSummary(readMember()).identity
     const goAuth = () => {
@@ -103,7 +109,7 @@ export function PayPasswordSetupPage() {
           </span>
           <p className="text-body-strong text-foreground">需先完成认证</p>
           <p className="text-caption text-muted-foreground">
-            个人实名或企业认证通过后钱包自动开通，即可设置支付密码。
+            个人实名通过后可申请开通钱包，企业认证通过即开通企业钱包；钱包开通成功且未冻结时可设置支付密码。
           </p>
           <Button block onClick={goAuth}>
             去认证

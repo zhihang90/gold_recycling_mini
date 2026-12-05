@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Copy } from 'lucide-react'
 
-import { Button, Card, Chip, ChipRow, DetailPage, InlineNotice, KeyValueRow, Toast } from '@/components'
+import { Button, Card, Chip, ChipRow, DetailPage, InlineNotice, KeyValueRow, Toast, WalletOperationGate } from '@/components'
 import { readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import {
   RECHARGE_PAYEE,
   RECHARGE_RULES,
@@ -23,7 +24,11 @@ export function RechargePage() {
   const [amount, setAmount] = useState('1000')
   const [toast, setToast] = useState<string | null>(null)
   /** 企业钱包走对公转账，充值到账与提现规则与个人一致 */
-  const isEnterprise = readMember()?.customerType === 'enterprise'
+  const member = readMember()
+  const isEnterprise = member?.customerType === 'enterprise'
+  const walletReview =
+    (location.state as { walletReview?: string } | null)?.walletReview ?? 'auto'
+  const walletBlock = getWalletOperationBlock(getWalletViewState(member, walletReview))
   const review = useReviewState('me.recharge')
 
   // 桌面评审：直接展示空值 / 非法 / 超限金额
@@ -66,6 +71,16 @@ export function RechargePage() {
     createRechargeOrder(numeric)
     // 进入检测页：系统检测到账后自动入账，用户无需确认
     navigate(routePath('me.recharge.detail'), { replace: true })
+  }
+
+  if (walletBlock) {
+    return (
+      <WalletOperationGate
+        title="充值"
+        block={walletBlock}
+        onBack={() => navigate(paths.meWallet, { state: location.state })}
+      />
+    )
   }
 
   return (

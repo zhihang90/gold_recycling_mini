@@ -110,6 +110,34 @@ export function addBankAccount(input: {
   return account
 }
 
+/** 钱包开户卡：同卡号不重复添加；确为账户列表首张卡时自动设为默认。 */
+export function ensureWalletOpeningBankAccount(input: {
+  holder: string
+  cardNo: string
+  bank: string
+  city: string
+}): BankAccount {
+  const cardNo = input.cardNo.replace(/\D/g, '')
+  const accounts = readBankAccounts()
+  const existing = accounts.find((account) => account.cardNo.replace(/\D/g, '') === cardNo)
+  if (existing) {
+    if (accounts.length === 1 && !existing.isDefault) {
+      writeBankAccounts([{ ...existing, isDefault: true }])
+    }
+    return existing
+  }
+  const account: BankAccount = {
+    id: `bank-wallet-${Date.now()}`,
+    holder: input.holder,
+    cardNo,
+    bank: input.bank,
+    city: input.city,
+    isDefault: accounts.length === 0,
+  }
+  writeBankAccounts([...accounts, account])
+  return account
+}
+
 /** 删除账户：删掉默认卡后，把列表首张提升为默认，避免出现无默认卡 */
 export function removeBankAccount(id: string) {
   const accounts = readBankAccounts()

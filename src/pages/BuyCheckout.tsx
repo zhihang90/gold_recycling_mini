@@ -16,6 +16,7 @@ import {
   SummaryActionBar,
   TextLink,
   Toast,
+  WalletOperationDialog,
 } from '@/components'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BellRing, ChevronRight, Clock, ShieldCheck, Wallet } from 'lucide-react'
@@ -46,6 +47,7 @@ import {
 import { isMemberVerified, readMember } from '@/mocks/member'
 import { hasPayPassword } from '@/mocks/payPassword'
 import { payWithWallet, useWalletBalance } from '@/mocks/wallet'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { DEMO_CART, readCart, writeCart } from '@/mocks/cart'
 import {
   findProduct,
@@ -244,8 +246,12 @@ export function BuyCheckoutPage() {
   const [authDialog, setAuthDialog] = useState(false)
   /** 提交前拦截：未设置支付密码时弹窗引导先去设置 */
   const [payPwdDialog, setPayPwdDialog] = useState(false)
+  /** 钱包支付独立校验开通与冻结状态，不影响第三方支付 */
+  const [walletGateOpen, setWalletGateOpen] = useState(false)
   /** 与「我的钱包」共用实时余额：钱包支付可用性与可用余额展示 */
   const balance = useWalletBalance()
+  const walletBlock = getWalletOperationBlock(getWalletViewState(readMember()))
+  const walletBlocked = Boolean(walletBlock)
   /** 提交中：按钮转圈并禁用，避免重复创建订单 */
   const [submitting, setSubmitting] = useState(false)
   /** 数量变更后触发重渲染，条目从存储重新读取 */
@@ -324,10 +330,10 @@ export function BuyCheckoutPage() {
   /** 评审「已设置」：直接弹出面板，不再受本地是否存过密码影响 */
   const skipPayVerify = payPasswordMode === 'set'
 
-  // 余额不足时钱包支付不可选：已选中则回落到微信支付
+  // 钱包未开通、开通中、失败、冻结或余额不足时不可选；其它支付方式不受影响
   useEffect(() => {
-    if (payMethod === 'wallet' && walletInsufficient) setPayMethod('wechat')
-  }, [payMethod, walletInsufficient])
+    if (payMethod === 'wallet' && (walletInsufficient || walletBlocked)) setPayMethod('wechat')
+  }, [payMethod, walletBlocked, walletInsufficient])
 
   const updateQuantity = (variantId: string, value: number) => {
     if (demo) {
@@ -385,6 +391,10 @@ export function BuyCheckoutPage() {
     }
     if (!agree) {
       setToast('请先同意《金银制品购买须知》')
+      return
+    }
+    if (payMethod === 'wallet' && walletBlock) {
+      setWalletGateOpen(true)
       return
     }
     if (payMethod === 'wallet' && walletInsufficient) {
@@ -632,14 +642,20 @@ export function BuyCheckoutPage() {
             <div className="space-y-1">
               {PAY_OPTIONS.map((opt) => {
                 const selected = payMethod === opt.id
-                // 钱包余额不足时不可选，避免下单后扣款失败
-                const disabled = opt.id === 'wallet' && walletInsufficient
+                // 钱包状态拦截提供处理入口；余额不足仅在钱包可用时置灰
+                const disabled = opt.id === 'wallet' && !walletBlock && walletInsufficient
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     disabled={disabled}
-                    onClick={() => setPayMethod(opt.id)}
+                    onClick={() => {
+                      if (opt.id === 'wallet' && walletBlock) {
+                        setWalletGateOpen(true)
+                        return
+                      }
+                      setPayMethod(opt.id)
+                    }}
                     aria-pressed={selected}
                     className={`flex min-h-12 w-full items-center gap-3 rounded-md px-3 py-2 text-left transition ${
                       disabled ? 'opacity-50' : 'active:bg-surface-2'
@@ -651,12 +667,14 @@ export function BuyCheckoutPage() {
                       {opt.id === 'wallet' ? (
                         <span
                           className={`block text-micro ${
-                            walletInsufficient ? 'text-destructive' : 'text-subtle-foreground'
+                            walletBlock || walletInsufficient ? 'text-destructive' : 'text-subtle-foreground'
                           }`}
                         >
-                          {walletInsufficient
-                            ? `余额不足（可用 ¥${available.toFixed(2)}）`
-                            : `可用余额 ¥${available.toFixed(2)}`}
+                          {walletBlock
+                            ? walletBlock.title
+                            : walletInsufficient
+                              ? `余额不足（可用 ¥${available.toFixed(2)}）`
+                              : `可用余额 ¥${available.toFixed(2)}`}
                         </span>
                       ) : null}
                     </span>
@@ -806,6 +824,12 @@ export function BuyCheckoutPage() {
         confirmText="去设置"
         onConfirm={goSetupPayPassword}
         onClose={() => setPayPwdDialog(false)}
+      />
+
+      <WalletOperationDialog
+        open={walletGateOpen}
+        block={walletBlock}
+        onClose={() => setWalletGateOpen(false)}
       />
 
       <Toast open={Boolean(toast)} message={toast ?? ''} onClose={() => setToast(null)} />

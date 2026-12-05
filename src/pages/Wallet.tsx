@@ -3,10 +3,12 @@ import { useReviewState } from '@/lib/useReviewState'
 import { cn } from '@/lib/utils'
 import { Eye, EyeOff, Info, MinusCircle, PlusCircle, RotateCcw, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, Navigate } from 'react-router-dom'
 
 import { readHoldingLedger, type LedgerEntry } from '@/mocks/holdings'
+import { readMember } from '@/mocks/member'
 import { useWalletBalance } from '@/mocks/wallet'
+import { getWalletViewState, walletEntryPath } from '@/mocks/walletOpening'
 import { paths } from '@/routes/paths'
 
 /**
@@ -58,12 +60,24 @@ export function WalletPage() {
   const [balanceHidden, setBalanceHidden] = useState(false)
   const balance = useWalletBalance()
   const review = useReviewState('me.wallet')
+  const reviewWallet = review.values.wallet ?? 'auto'
+  const wallet = getWalletViewState(readMember(), reviewWallet)
+  const frozen = wallet.displayStatus === 'opened' && wallet.usageStatus === 'frozen'
   const ledger = review.values.data === 'empty' ? [] : walletLedger()
   /** 返回来源页：入口跳转时带入 from，缺省回「我的」 */
   const backTo = (location.state as { from?: string } | null)?.from ?? paths.me
 
+  if (wallet.displayStatus !== 'opened') {
+    return <Navigate to={walletEntryPath(wallet)} replace />
+  }
+
   return (
     <DetailPage title="我的钱包" onBack={() => navigate(backTo)}>
+      {frozen ? (
+        <div className="rounded-lg bg-warning/8 px-3 py-3 text-body text-warning ring-1 ring-warning/20">
+          钱包已冻结，可查看余额与明细；充值、提现、钱包支付及支付密码操作暂不可用，已有订单售后退款仍可入账。
+        </div>
+      ) : null}
       {/* 余额主卡：白底，余额 + 充值/提现胶囊按钮 */}
       <div className="-mx-4 -mt-4 border-b border-border-subtle bg-card px-4 pt-4 pb-5">
         <div className="flex items-center gap-2">
@@ -105,15 +119,17 @@ export function WalletPage() {
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button
             type="button"
+            disabled={frozen}
             onClick={() => navigate(paths.meRecharge, { state: location.state })}
-            className="flex h-11 items-center justify-center rounded-full bg-primary-soft text-body-strong text-primary transition active:opacity-80"
+            className="flex h-11 items-center justify-center rounded-full bg-primary-soft text-body-strong text-primary transition active:opacity-80 disabled:opacity-50"
           >
             充值
           </button>
           <button
             type="button"
+            disabled={frozen}
             onClick={() => navigate(paths.meWithdraw, { state: location.state })}
-            className="flex h-11 items-center justify-center rounded-full bg-primary text-body-strong text-primary-foreground transition active:opacity-80"
+            className="flex h-11 items-center justify-center rounded-full bg-primary text-body-strong text-primary-foreground transition active:opacity-80 disabled:opacity-50"
           >
             提现
           </button>

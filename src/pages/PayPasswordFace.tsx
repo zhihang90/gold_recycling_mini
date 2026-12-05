@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ScanFace } from 'lucide-react'
 
-import { Button, DetailPage } from '@/components'
+import { Button, DetailPage, WalletOperationGate } from '@/components'
 import { cn } from '@/lib/utils'
+import { readMember } from '@/mocks/member'
+import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { markPayPasswordFaceVerified } from '@/mocks/payPassword'
 import { routePath } from '@/routes/paths'
 
@@ -17,8 +19,11 @@ export function PayPasswordFacePage() {
   const redirect = searchParams.get('redirect') ?? routePath('me.profile')
   const [stage, setStage] = useState<'scanning' | 'success'>('scanning')
   const [step, setStep] = useState(0)
+  const walletBlock = getWalletOperationBlock(getWalletViewState(readMember()))
+  const walletBlocked = Boolean(walletBlock)
 
   useEffect(() => {
+    if (walletBlocked) return
     const timers: number[] = []
     const at = (fn: () => void, delay: number) => timers.push(window.setTimeout(fn, delay))
     at(() => setStep(1), 900)
@@ -28,11 +33,15 @@ export function PayPasswordFacePage() {
       setStage('success')
     }, 3000)
     return () => timers.forEach((id) => window.clearTimeout(id))
-  }, [])
+  }, [walletBlocked])
 
   const next = () => {
     const query = new URLSearchParams({ mode: 'change', redirect })
     navigate(`${routePath('me.payPassword')}?${query.toString()}`, { replace: true })
+  }
+
+  if (walletBlock) {
+    return <WalletOperationGate title="人脸识别" block={walletBlock} />
   }
 
   return (

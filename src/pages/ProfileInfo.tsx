@@ -196,7 +196,7 @@ export function ProfileInfoPage() {
       <ConfirmDialog
         open={authGateOpen}
         title="需先完成实名认证"
-        description="完成实名认证后钱包自动开通，即可设置支付密码。"
+        description="请先完成实名认证；个人还需主动开通钱包，企业认证通过即开通企业钱包。钱包开通成功且未冻结后可设置支付密码。"
         cancelText="取消"
         confirmText="去实名认证"
         onConfirm={() => {

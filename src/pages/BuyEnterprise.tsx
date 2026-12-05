@@ -17,7 +17,7 @@ import {
 } from '@/components'
 import { BuyFlowCard, PublicityCard } from './Home'
 import { useLiveGoldPrice } from '@/hooks/useLiveGoldPrice'
-import { readMember } from '@/mocks/member'
+import { getAuthSummary, readMember } from '@/mocks/member'
 import { formatPickupAppointment, type PickupAppointment } from '@/mocks/enterprisePickup'
 import {
   currentGoldPrice,
@@ -59,8 +59,15 @@ export function BuyEnterprisePage() {
   const orderTotal = validGrams ? enterpriseSalePriceOf(gramsValue) : 0
 
   const submit = () => {
-    if (!readMember()) {
+    const member = readMember()
+    if (!member) {
       navigate(paths.login, { state: loginRedirectState() })
+      return
+    }
+    const auth = getAuthSummary(member)
+    if (auth.identity !== 'enterprise' || auth.status !== 'passed') {
+      setToast('企业认证通过后可使用企业钱包购金')
+      if (auth.identity === 'enterprise') navigate(paths.meEnterpriseAuth)
       return
     }
     if (gramsValue < MIN_GRAMS || gramsValue % GRAM_STEP !== 0) {

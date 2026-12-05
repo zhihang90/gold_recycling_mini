@@ -38,6 +38,11 @@ import {
 } from '@/mocks/member'
 import { readPriceSubscription } from '@/mocks/market'
 import { useWalletBalance } from '@/mocks/wallet'
+import {
+  getWalletViewState,
+  walletEntryPath,
+  walletStatusLabel,
+} from '@/mocks/walletOpening'
 import { useReviewState } from '@/lib/useReviewState'
 import { useIdentity } from '@/lib/features'
 import { messageUnreadCount, useMessageReadState } from '@/mocks/messages'
@@ -70,6 +75,7 @@ export function MeScreen({
   const review = useReviewState(stateId)
   const accountMode = review.values.account ?? 'auto'
   const verifyMode = review.values.verify ?? 'auto'
+  const walletReview = review.values.wallet ?? 'auto'
   const walletBalance = useWalletBalance()
 
   /** 评审开关只覆盖展示分支，不改写本地登录数据 */
@@ -83,6 +89,48 @@ export function MeScreen({
   const state = useMessageReadState()
   const unread = messageUnreadCount(state)
   const goLogin = () => navigate(paths.login, { state: loginRedirectState() })
+  /** 钱包入口读取独立开通状态；企业评审状态只覆盖原认证映射，不创建开户申请。 */
+  const memberForWallet: Member | null = member
+    ? verifyMode === 'personal'
+      ? {
+          ...member,
+          customerType: 'individual',
+          realNameAuth: member.realNameAuth ?? REVIEW_MEMBER.realNameAuth!,
+        }
+      : enterprise && verifyMode === 'enterprise'
+        ? { ...member, customerType: 'enterprise', kycStatus: 'passed' }
+        : enterprise && verifyMode === 'rejected'
+          ? { ...member, customerType: 'enterprise', kycStatus: 'rejected' }
+          : enterprise && verifyMode === 'draft'
+            ? { ...member, customerType: 'enterprise', kycStatus: 'draft' }
+            : member
+    : null
+  let wallet = getWalletViewState(memberForWallet, walletReview)
+  if (enterprise && verifyMode === 'none') {
+    wallet = {
+      ...wallet,
+      identity: 'enterprise',
+      verified: false,
+      displayStatus: 'unopened',
+      detailStatus: 'unstarted',
+    }
+  }
+  const openWallet = () => {
+    const target =
+      enterprise && (verifyMode === 'none' || verifyMode === 'draft' || verifyMode === 'rejected')
+        ? `${routePath('me.enterprise.base-info')}${verifyMode === 'rejected' ? '?reject=1' : ''}`
+        : walletEntryPath(wallet)
+    const shouldCarryReview = wallet.identity === 'individual' && walletReview !== 'auto'
+    const reviewQuery = shouldCarryReview
+      ? `${target.includes('?') ? '&' : '?'}rv_wallet=${encodeURIComponent(walletReview)}`
+      : ''
+    navigate(`${target}${reviewQuery}`, {
+      state: {
+        from: enterprise ? routePath('me.enterpriseHome') : paths.me,
+        walletReview,
+      },
+    })
+  }
   const level = readMemberLevel()
   /** 一个账号只有个人或企业一种身份，徽标统一取认证摘要 */
   const authSummary = getAuthSummary(member)
@@ -178,18 +226,20 @@ export function MeScreen({
         <ProfileCard title="登录 / 注册" icon={UserRound} onClick={goLogin} />
       )}
 
-      {/* 资产概览：个人实名或企业认证通过后展示（钱包依赖认证开通） */}
-      {member && authVerified ? (
+      {/* 资产概览：个人实名后展示主动开通入口；企业各认证阶段均可回到原认证进度 */}
+      {member && (authVerified || enterprise) ? (
         <div className="-mx-4 -mt-4 grid grid-cols-3 border-b border-border-subtle bg-card text-center">
           <button
             type="button"
-            onClick={() => navigate(paths.meWallet, { state: { from: paths.me } })}
+            onClick={openWallet}
             className="px-2 py-3 transition active:bg-surface-2"
           >
             <p className="text-body-strong tabular text-foreground">
-              {walletBalance.available.toFixed(2)}
+              {(wallet.displayStatus === 'opened' ? walletBalance.available : 0).toFixed(2)}
             </p>
-            <p className="mt-0.5 text-micro text-subtle-foreground">余额(元)</p>
+            <p className="mt-0.5 text-micro text-subtle-foreground">
+              余额(元) · {walletStatusLabel(wallet)}
+            </p>
           </button>
           <button
             type="button"

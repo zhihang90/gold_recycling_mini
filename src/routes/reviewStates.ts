@@ -31,6 +31,28 @@ export interface ReviewStateGroup {
   defaultValue: string
 }
 
+function walletReviewGroup(hint: string): ReviewStateGroup {
+  return {
+    id: 'wallet',
+    label: '钱包状态',
+    hint,
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随真实' },
+      { value: 'unopened', label: '未开通' },
+      { value: 'identity', label: '身份确认中' },
+      { value: 'bank-binding', label: '银行卡绑定中' },
+      { value: 'signing', label: '签约中' },
+      { value: 'face-verifying', label: '人脸核验中' },
+      { value: 'failed', label: '开通失败' },
+      { value: 'opened', label: '已开通' },
+      { value: 'frozen', label: '已开通 + 冻结' },
+    ],
+    disabledWhen: { account: ['guest'] },
+    disabledHint: '未登录时没有钱包账户，请先切换为已登录',
+  }
+}
+
 /**
  * 桌面评审状态注册表：登记「同一路由内可切换的运行时状态」。
  * 手机端不读取这里的状态；路由型多状态页面仍通过各自路由进入，
@@ -142,6 +164,7 @@ export const REVIEW_STATES: Record<string, ReviewStateGroup[]> = {
       disabledWhen: { account: ['guest'] },
       disabledHint: '未登录时不能设置认证状态，请先切换为已登录',
     },
+    walletReviewGroup('影响余额显示、开通状态缩略文案与点击后的开通步骤；已开通 + 冻结可验收只读钱包'),
   ],
   login: [
     {
@@ -862,8 +885,9 @@ REVIEW_STATES['me.gold'] = [
   },
 ]
 
-/** 我的钱包：空流水与正常流水 */
+/** 我的钱包：开通 / 冻结状态，以及空流水与正常流水 */
 REVIEW_STATES['me.wallet'] = [
+  walletReviewGroup('个人钱包可切换未开通、开通中、失败、已开通与冻结；冻结保留余额和明细查询'),
   {
     id: 'data',
     label: '流水数据',
@@ -954,6 +978,48 @@ REVIEW_STATES['me.authFace'] = [
   },
 ]
 
+/** 所有钱包开通页共用 rv_wallet；仅桌面生效，页面以快照展示且不写业务数据。 */
+REVIEW_STATES['me.wallet.open'] = [walletReviewGroup('切换开通引导与后续步骤的展示状态')]
+REVIEW_STATES['me.wallet.open.identity'] = [walletReviewGroup('切换身份确认步骤的展示状态')]
+REVIEW_STATES['me.wallet.open.bank'] = [walletReviewGroup('切换银行卡绑定步骤的展示状态')]
+REVIEW_STATES['me.wallet.open.agreement'] = [walletReviewGroup('切换机构协议步骤的展示状态')]
+
+/** 钱包签约：链接失效只影响当前签约步骤，不改变开通申请状态 */
+REVIEW_STATES['me.wallet.open.signing'] = [
+  walletReviewGroup('切换签约步骤的展示状态；中间态自动补齐脱敏开户卡快照'),
+  {
+    id: 'link',
+    label: '签约链接',
+    hint: '失效时可重新获取，继续按钮不会将申请判为开通失败',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '跟随申请' },
+      { value: 'valid', label: '有效' },
+      { value: 'expired', label: '已失效' },
+    ],
+  },
+]
+
+/** 钱包人脸：单次失败可重试，不改变申请的人脸核验中状态 */
+REVIEW_STATES['me.wallet.open.face'] = [
+  walletReviewGroup('切换人脸核验步骤的展示状态；中间态自动补齐脱敏开户卡快照'),
+  {
+    id: 'result',
+    label: '识别结果',
+    hint: '失败仅表示本次识别未通过；点击重新识别后可继续完成开通',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '正常识别' },
+      { value: 'failed', label: '本次识别失败' },
+    ],
+  },
+]
+
+/** 钱包开通结果：机构明确失败、开通成功与冻结展示 */
+REVIEW_STATES['me.wallet.open.result'] = [
+  walletReviewGroup('直接验收机构失败、开通成功、开通成功且冻结等结果展示'),
+]
+
 /** 企业认证详情：认证状态 */
 REVIEW_STATES['me.enterprise.detail'] = [
   {
@@ -1034,9 +1100,9 @@ const ENTERPRISE_VERIFY_GROUP: ReviewStateGroup = {
   disabledHint: '未登录时不能设置认证状态，请先切换为已登录',
 }
 
-REVIEW_STATES['me.enterpriseHome'] = (REVIEW_STATES['me'] ?? []).map((group) =>
-  group.id === 'verify' ? ENTERPRISE_VERIFY_GROUP : group,
-)
+REVIEW_STATES['me.enterpriseHome'] = (REVIEW_STATES['me'] ?? [])
+  .filter((group) => group.id !== 'wallet')
+  .map((group) => (group.id === 'verify' ? ENTERPRISE_VERIFY_GROUP : group))
 
 /** 企业行情与个人行情共用同一套可切换状态 */
 REVIEW_STATES['market.enterprise'] = REVIEW_STATES['market'] ?? []
