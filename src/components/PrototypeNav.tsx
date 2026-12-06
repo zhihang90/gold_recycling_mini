@@ -61,12 +61,20 @@ export function PrototypeNav() {
 
   // 评审模式首次打开默认选中「个人张三」：没有登录态时自动载入个人示例账号并播种样例
   useEffect(() => {
-    if (readMember()) return
-    saveMember(DEMO_INDIVIDUAL_PHONE)
-    // 存储不可用时保持未登录，避免保存失败后反复刷新
-    if (!readMember()) return
-    seedAccountIfEmpty('individual')
-    window.location.reload()
+    const current = readMember()
+    if (!current) {
+      saveMember(DEMO_INDIVIDUAL_PHONE)
+      // 存储不可用时保持未登录，避免保存失败后反复刷新
+      if (!readMember()) return
+      seedAccountIfEmpty('individual')
+      window.location.reload()
+      return
+    }
+    // 已打开过的示例角色升级样例版本后刷新一次，避免旧会话一直看到旧数据
+    if (isDemoAccount(current.phone)) {
+      const kind = current.customerType === 'enterprise' ? 'enterprise' : 'individual'
+      if (seedAccountIfEmpty(kind)) window.location.reload()
+    }
   }, [])
 
   // 路由变化（含切换账号后落地默认页）时，同步展开当前页所在分组

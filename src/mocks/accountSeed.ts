@@ -59,12 +59,13 @@ function writeSeedVersion() {
   }
 }
 
-export function seedAccountIfEmpty(kind: AccountSeedKind) {
+/** @returns 是否写入了样例数据（样例版本升级后会重新播种） */
+export function seedAccountIfEmpty(kind: AccountSeedKind): boolean {
   // 以钱包余额是否已存在，判断该账号是否已经初始化过
   const hasWallet = readSession<{ available: number }>(STORAGE_KEYS.WALLET_BALANCE) !== null
   // 演示账号遇到样例升级时强制刷新；新账号只在首次登录时播种
   const outdated = readSeedVersion() < SEED_VERSION
-  if (hasWallet && !(outdated && kind !== 'new')) return
+  if (hasWallet && !(outdated && kind !== 'new')) return false
 
   setWalletBalance(WALLET_BY_KIND[kind])
   resetPersonalWalletOpening()
@@ -111,4 +112,5 @@ export function seedAccountIfEmpty(kind: AccountSeedKind) {
   }
 
   writeSeedVersion()
+  return true
 }
