@@ -82,7 +82,7 @@ export function findNextStep(data: EnterpriseKyc): EnterpriseStepKey {
 }
 
 /** 已完成步骤的 index 数组（0-based）：按顺序推进，前一步未完成时后续步骤不算完成 */
-export function getCompletedIndices(data: EnterpriseKyc): number[] {
+function getCompletedIndices(data: EnterpriseKyc): number[] {
   const out: number[] = []
   for (let i = 0; i < ENTERPRISE_KYC_STEPS.length; i += 1) {
     if (!validateStep(ENTERPRISE_KYC_STEPS[i].key, data)) break

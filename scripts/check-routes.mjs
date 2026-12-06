@@ -1,5 +1,5 @@
 /**
- * 路由清单强校验：manifest.ts 与 pages/ 目录的双向契约。
+ * 路由清单强校验：src/routes/modules/*.ts 与 pages/ 目录的双向契约。
  * 命中后修改 manifest 或页面文件名；不要用 ui-allow 例外机制——路由是硬约束，错了就得改。
  *
  * 检查项：
@@ -15,6 +15,7 @@ import { join } from 'node:path'
 const ROOT = process.cwd()
 const PAGES = join(ROOT, 'src', 'pages')
 const MANIFEST = join(ROOT, 'src', 'routes', 'manifest.ts')
+const ROUTE_MODULES = join(ROOT, 'src', 'routes', 'modules')
 
 /** 不参与路由注册的页面文件（内部组件 / style-guide 共享模块） */
 const PAGE_EXEMPT = new Set(['style-guide/shared'])
@@ -35,7 +36,18 @@ function walkPages(dir, base = '') {
 }
 
 function readManifest() {
-  const src = readFileSync(MANIFEST, 'utf8')
+  const src = [
+    readFileSync(MANIFEST, 'utf8'),
+    ...readdirSync(ROUTE_MODULES)
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => {
+        const moduleSrc = readFileSync(join(ROUTE_MODULES, file), 'utf8')
+        const start = moduleSrc.indexOf('export const routes')
+        const end = moduleSrc.indexOf('] as const satisfies')
+        // 模块文件同时含评审状态（也有 id 字段），只取路由数组，避免误判重复
+        return start >= 0 && end > start ? moduleSrc.slice(start, end) : ''
+      }),
+  ].join('\n')
   // 简单正则提取每条路由对象（比完整 parser 更稳健、不会因为字段顺序或注释崩）
   // 匹配 { id: 'xxx', ... page: 'Yyy' ... } 结构
   const routeBlockRe = /\{\s*id:\s*['"]([^'"]+)['"][\s\S]*?\n\s*\}/g
@@ -61,7 +73,7 @@ const errors = []
 // ---- 1. 读 manifest ----
 const manifestRoutes = readManifest()
 if (manifestRoutes.length === 0) {
-  errors.push('未能从 manifest.ts 解析到任何路由条目——脚本可能需要更新匹配规则')
+  errors.push('未能从 src/routes/modules/ 解析到任何路由条目——脚本可能需要更新匹配规则')
 }
 
 // ---- 2. page 字段 → 文件必须存在 ----
@@ -88,7 +100,7 @@ for (const file of allPageFiles) {
   if (manifestPages.has(file)) continue
   if (PAGE_EXEMPT.has(file)) continue
   errors.push(
-    `src/pages/${file}.tsx 未在 manifest.ts 注册——要么加一条路由，要么加入 PAGE_EXEMPT（如果是内部组件）`,
+    `src/pages/${file}.tsx 未在 src/routes/modules/ 注册——要么加一条路由，要么加入 PAGE_EXEMPT（如果是内部组件）`,
   )
 }
 

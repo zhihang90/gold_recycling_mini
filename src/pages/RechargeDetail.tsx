@@ -43,7 +43,7 @@ const DEMO_STATUS: Record<string, RechargeStatus> = {
 /** 充值详情：单据信息，从充值结果或资金流水进入 */
 export function RechargeDetailPage() {
   const navigate = useNavigate()
-  const demo = useDemoScene()
+  const demo = useDemoScene('me.recharge.detail')
   const review = useReviewState('me.recharge.detail')
   const reviewStatus = review.values.status ?? 'auto'
   const [params] = useSearchParams()

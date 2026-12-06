@@ -10,7 +10,7 @@ import { paths } from '@/routes/paths'
 export function BuyCheckoutSuccessPage() {
   const navigate = useNavigate()
   /** 演示直达：?demo=success 直接渲染成功态，不写存储 */
-  const demo = useDemoScene() === 'success'
+  const demo = useDemoScene('checkout.success') === 'success'
   const result = demo ? { amount: 0, count: 0, createdAt: Date.now() } : readCheckoutResult()
   const backToOrders = () => navigate(paths.orders, { replace: true })
 

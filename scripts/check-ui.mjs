@@ -10,6 +10,16 @@ const ROOT = process.cwd()
 const SRC = join(ROOT, 'src')
 const FILE = /\.(tsx|ts)$/
 
+/**
+ * 页面确需原生表单控件的白名单：集中登记并写明原因，避免逐行 ui-allow 稀释规则。
+ * 除金额主输入、聊天发送栏外，新页面一律使用 FormField / SelectField / PickerField。
+ */
+const RAW_CONTROL_ALLOWLIST = new Map([
+  ['src/pages/Recharge.tsx', '充值金额主输入：大字号金额是页面核心操作区，不使用通用表单行'],
+  ['src/pages/Withdraw.tsx', '提现金额主输入：同上'],
+  ['src/pages/SupportChat.tsx', '客服聊天发送栏：不是表单字段'],
+])
+
 const RULES = [
   {
     id: 'raw-hex',
@@ -48,6 +58,29 @@ const RULES = [
     test: (line, file) =>
       file.startsWith('src/pages/') && /\bconst\s+\w*STATUS_TONE\b/.test(line),
     message: '状态色映射只放 src/mocks，页面统一用 ORDER_STATUS_TONE_CLASS + 状态 tone',
+  },
+  {
+    id: 'page-raw-control',
+    test: (line, file) =>
+      file.startsWith('src/pages/') &&
+      !RAW_CONTROL_ALLOWLIST.has(file) &&
+      /<(?:input|select|textarea)\b/.test(line),
+    message:
+      '页面禁止手写表单控件，改用 FormField / SelectField / PickerField；确需原生控件时登记到 check-ui.mjs 白名单',
+  },
+  {
+    id: 'page-hardcoded-route',
+    test: (line, file) =>
+      file.startsWith('src/pages/') &&
+      /(?:\bnavigate\(\s*['"]\/|\bhref=["']\/|\bto=["']\/|location\.hash\s*=\s*['"]#?\/)/.test(line),
+    message: "页面禁止硬编码路由，改用 routePath('route.id') 或 paths 常量",
+  },
+  {
+    id: 'page-stacked-label',
+    test: (line, file) =>
+      file.startsWith('src/pages/') && /text-label text-ink-700/.test(line),
+    message:
+      '字段名不要手写“标签在上”，表单字段统一用 FormField / SelectField / PickerField（内部走 FieldFrame）',
   },
 ]
 
@@ -135,6 +168,18 @@ for (const file of walk(SRC)) {
       }
     }
   }
+
+  /** 手写“标签在上 + 描边按钮”的弹层字段：应改用 PickerField。 */
+  lines.forEach((line, index) => {
+    if (line.includes('ui-allow')) return
+    if (!/<(p|span)[^>]*text-caption/.test(line)) return
+    const near = lines.slice(index + 1, index + 6).join('\n')
+    if (near.includes('ui-allow')) return
+    if (!/<button\b[\s\S]*?ring-1 ring-border/.test(near)) return
+    errors.push(
+      `${rel}:${index + 1} [page-caption-boxed-trigger] 弹层选择字段不要手写标签与按钮，改用 PickerField\n    ${line.trim()}`,
+    )
+  })
 }
 
 if (errors.length > 0) {
@@ -145,5 +190,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  'UI 检查通过：无裸色值、任意字号、任意圆角/阴影、页面裸 img、金色实底按钮与页面本地状态色映射。',
+  'UI 检查通过：无裸色值、任意字号、任意圆角/阴影、页面裸 img、金色实底按钮、页面本地状态色映射、页面手写表单控件与硬编码路由。',
 )

@@ -255,7 +255,6 @@ export function EnterpriseStepBankVerifyPage() {
             </p>
             <FormField
               label="接收金额"
-              inline
               placeholder="请填写收到的验证金额"
               inputMode="decimal"
               unit="元"

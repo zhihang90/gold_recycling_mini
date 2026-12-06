@@ -127,14 +127,25 @@ function renderMarkdown(md) {
 
 /** 校验文档里声明的路由确实在 manifest 中登记，并导出 路由 → 菜单名称 */
 async function loadManifestPaths() {
-  const source = await readFile(path.join(ROOT, 'src/routes/manifest.ts'), 'utf8')
-  const paths = new Set(
-    [...source.matchAll(/path:\s*'([^']+)'/g)].map((match) => match[1].split('?')[0]),
-  )
+  const modulesDir = path.join(ROOT, 'src/routes/modules')
+  const sources = [await readFile(path.join(ROOT, 'src/routes/manifest.ts'), 'utf8')]
+  if (existsSync(modulesDir)) {
+    for (const file of await readdir(modulesDir)) {
+      if (!file.endsWith('.ts')) continue
+      const moduleSource = await readFile(path.join(modulesDir, file), 'utf8')
+      const start = moduleSource.indexOf('export const routes')
+      const end = moduleSource.indexOf('] as const satisfies')
+      if (start >= 0 && end > start) sources.push(moduleSource.slice(start, end))
+    }
+  }
+  const paths = new Set()
   const labels = {}
-  for (const match of source.matchAll(/path:\s*'([^']+)'[\s\S]{0,240}?label:\s*'([^']+)'/g)) {
-    const route = match[1].split('?')[0]
-    if (!labels[route]) labels[route] = match[2]
+  for (const source of sources) {
+    for (const match of source.matchAll(/path:\s*'([^']+)'/g)) paths.add(match[1].split('?')[0])
+    for (const match of source.matchAll(/path:\s*'([^']+)'[\s\S]{0,240}?label:\s*'([^']+)'/g)) {
+      const route = match[1].split('?')[0]
+      if (!labels[route]) labels[route] = match[2]
+    }
   }
   return { paths, labels }
 }
@@ -182,7 +193,7 @@ async function loadModules(manifestPaths) {
     for (const route of routes) {
       if (!route.startsWith('/')) fail(`${file} 的 routes 必须以 / 开头：${route}`)
       if (!routeExists(route, manifestPaths)) {
-        fail(`${file} 声明的路由未在 src/routes/manifest.ts 登记：${route}`)
+        fail(`${file} 声明的路由未在 src/routes/modules/ 登记：${route}`)
       }
     }
 

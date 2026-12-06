@@ -6,7 +6,7 @@
  *
  * 只覆盖手机视口下首屏稳定的页面；依赖上一步数据的页面通过 manifest 的
  * visualQuery（?demo=）直达确定性演示状态。视觉路由表来自构建产物 dist/routes.json，
- * 源头是 src/routes/manifest.ts，这里不再手抄。
+ * 源头是 src/routes/modules/*.ts（经 manifest.ts 汇总），这里不再手抄。
  * 基线目录 tests/visual/baseline 需要提交到仓库，换电脑后可直接对比。
  */
 import { spawn } from 'node:child_process'

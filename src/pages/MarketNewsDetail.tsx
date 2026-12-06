@@ -1,5 +1,6 @@
 import { Button, DetailPage, EmptyState } from '@/components'
 import { NEWS_DISCLAIMER, getNewsById } from '@/mocks/market'
+import { routePath } from '@/routes/paths'
 import { Newspaper } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 
@@ -9,7 +10,7 @@ export function MarketNewsDetailPage() {
   const navigate = useNavigate()
   const news = newsId ? getNewsById(newsId) : undefined
 
-  const backToNews = () => navigate('/market/news')
+  const backToNews = () => navigate(routePath('market.news'))
 
   if (!news) {
     return (

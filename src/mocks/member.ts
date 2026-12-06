@@ -33,7 +33,7 @@ interface EnterpriseLicensePhotos {
   back: string[] // 选填，反面
 }
 
-/** 法定代表人信息（保留字段，兼容旧代码；已合进 base-info 页） */
+/** 法定代表人证件材料与人脸核验结果（随企业信息步骤一起提交） */
 interface EnterpriseLegalPerson {
   name: string
   idNo: string

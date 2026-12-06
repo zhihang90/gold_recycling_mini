@@ -1,6 +1,6 @@
 import { Card, DetailPage } from '@/components'
 import { NEWS_DISCLAIMER, sortedNews } from '@/mocks/market'
-import { marketNewsDetailPath } from '@/routes/paths'
+import { marketNewsDetailPath, routePath } from '@/routes/paths'
 import { Newspaper } from 'lucide-react'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -15,7 +15,7 @@ export function MarketNewsListPage() {
   const list = useMemo(() => sortedNews(), [])
 
   return (
-    <DetailPage title="资讯" onBack={() => navigate('/market')}>
+    <DetailPage title="资讯" onBack={() => navigate(routePath('market'))}>
       {list.length === 0 ? (
         <Card padding="lg" className="text-center">
           <Newspaper size={28} className="mx-auto text-icon-muted" />

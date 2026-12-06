@@ -16,16 +16,12 @@ export const STORAGE_KEYS = {
   CHECKOUT_RESULT: 'gold-recycling.checkout-result',
   /** 登录会员信息 */
   MEMBER: 'gold-recycling.member',
-  /** 上次登录的普通账号手机号（用于左栏「当前账号」恢复） */
-  LAST_USER_PHONE: 'gold-recycling.last-user-phone',
   /** 确认订单表单草稿 */
   CHECKOUT_DRAFT: 'gold-recycling.checkout-draft',
   /** 确认订单现场快照（跳转实名认证前写入，返回时恢复） */
   CHECKOUT_RESUME: 'gold-recycling.checkout-resume',
   /** 待完成人脸识别的实名信息（表单提交后暂存） */
   PENDING_AUTH: 'gold-recycling.pending-auth',
-  /** 协议阅读确认结果（含黄金来源） */
-  AGREEMENT_CONFIRMATION: 'gold-recycling.agreement-confirmation',
   /** 买金订单（演示 mock） */
   SALES_ORDERS: 'gold_sales_orders',
   /** 买金支付单：一笔订单可多次支付尝试，仅一张成功 */

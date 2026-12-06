@@ -3,7 +3,7 @@ import { BottomSheet } from './BottomSheet'
 import { Button } from './Button'
 import { DataTable, type DataTableColumn } from './DataTable'
 
-export interface RuleSection {
+interface RuleSection {
   key?: string
   title: string
   /** 有序列表，按传入顺序显示 1. 2. 3. */

@@ -65,7 +65,7 @@ function authSource() {
 export function RealNameAuthESignPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const demo = useDemoScene() === 'ready'
+  const demo = useDemoScene('me.auth.esign') === 'ready'
   const [source] = useState(authSource)
   const phone = demo ? DEMO_INDIVIDUAL_PHONE : source.phone
   const redirect = searchParams.get('redirect')
@@ -225,7 +225,6 @@ export function RealNameAuthESignPage() {
             <p className="mt-1 text-body-strong text-foreground tabular">{phone}</p>
           </div>
           <FormField
-            inline
             label="验证码"
             value={code}
             onChange={(value) => {

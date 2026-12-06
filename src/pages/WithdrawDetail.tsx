@@ -70,7 +70,7 @@ function timelineOf(
 /** 提现详情：提交后恢复、状态时间轴与失败重试入口 */
 export function WithdrawDetailPage() {
   const navigate = useNavigate()
-  const demo = useDemoScene()
+  const demo = useDemoScene('me.withdraw.detail')
   const review = useReviewState('me.withdraw.detail')
   const reviewStatus = review.values.status ?? 'auto'
   const [params] = useSearchParams()

@@ -9,6 +9,7 @@ import {
   DetailPage,
   FormField,
   IconButton,
+  PickerField,
   PickerSheet,
   Toast,
 } from '@/components'
@@ -152,21 +153,12 @@ export function BankCardFormPage() {
             placeholder="输入卡号后自动识别"
           />
 
-          <div>
-            <p className="text-caption text-muted-foreground">开户城市</p>
-            <button
-              type="button"
-              onClick={() => setCityOpen(true)}
-              className="mt-1 flex h-11 w-full items-center justify-between gap-3 rounded-sm bg-card px-3 text-left ring-1 ring-border transition active:bg-surface-2"
-            >
-              <span
-                className={cn('text-body', city ? 'text-foreground' : 'text-subtle-foreground')}
-              >
-                {city || '请选择开户城市'}
-              </span>
-              <span className="text-body text-icon-muted">选择</span>
-            </button>
-          </div>
+          <PickerField
+            label="开户城市"
+            value={city}
+            placeholder="请选择开户城市"
+            onClick={() => setCityOpen(true)}
+          />
 
           <FormField
             label="银行预留手机号"

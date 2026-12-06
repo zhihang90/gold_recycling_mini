@@ -14,8 +14,6 @@ import { Scale } from 'lucide-react'
 import { isPhoneNumber, isSmsCode } from '@/lib/validation'
 import { isDemoAccount, saveMember } from '@/mocks/member'
 import { seedAccountIfEmpty } from '@/mocks/accountSeed'
-import { writeSession } from '@/mocks/storage'
-import { STORAGE_KEYS } from '@/mocks/keys'
 import { useReviewState } from '@/lib/useReviewState'
 import { paths } from '@/routes/paths'
 
@@ -103,8 +101,6 @@ export function LoginPage() {
     // 登录中：按钮转圈并禁用，避免重复提交
     setSubmitting(true)
     saveMember(phone)
-    // 记住本次登录的普通账号，便于左栏「当前账号」一键切回
-    writeSession(STORAGE_KEYS.LAST_USER_PHONE, phone)
     // 新账号首次登录播种空白数据；老账号沿用其数据分区
     seedAccountIfEmpty('new')
     // 回到进入登录前的页面；没有来源（如直接打开登录页）则进买金
@@ -132,7 +128,6 @@ export function LoginPage() {
       >
         <div className="space-y-3">
           <FormField
-            inline
             label="手机号"
             value={phone}
             onChange={(next) => {
@@ -148,7 +143,6 @@ export function LoginPage() {
           />
 
           <FormField
-            inline
             label="验证码"
             value={code}
             onChange={(next) => {

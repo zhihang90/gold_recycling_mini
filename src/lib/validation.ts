@@ -11,16 +11,6 @@ export function isSmsCode(value: string) {
   return /^\d{6}$/.test(value)
 }
 
-/** 预估重量（克）：必填，0.1–1000；返回错误文案，合法时返回 undefined */
-export function validateWeight(value: string) {
-  if (!value || value.trim() === '') return '请输入预估重量'
-  const weight = Number(value)
-  if (!Number.isFinite(weight) || weight <= 0 || weight > 1000) {
-    return '请输入 0.1–1000 克之间的重量'
-  }
-  return undefined
-}
-
 /**
  * 中国大陆居民身份证号验证：
  * - 18 位：前 17 位数字 + 最后一位数字或 X

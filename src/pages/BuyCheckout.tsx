@@ -204,7 +204,7 @@ export function BuyCheckoutPage() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   /** 演示直达：?demo=checkout 用购物车样例渲染，不依赖上一步数据 */
-  const demo = useDemoScene() === 'checkout'
+  const demo = useDemoScene('checkout') === 'checkout'
   const review = useReviewState('checkout')
   const addressMode = review.values.address ?? 'auto'
   const agreeMode = review.values.agree ?? 'auto'
@@ -619,8 +619,6 @@ export function BuyCheckoutPage() {
             label="备注"
             value={note}
             onChange={setNote}
-            inline
-            bare
             placeholder="选填，200字以内"
             maxLength={200}
             className="mt-3"

@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "ui:check": "node scripts/check-ui.mjs",
     "routes:check": "node scripts/check-routes.mjs",
+    "new:page": "node scripts/new-page.mjs",
     "spec:check": "node ../scripts/check-spec-sync.mjs",
     "verify": "npm run typecheck && npm run lint && npm run ui:check && npm run routes:check && npm run spec:check && npm run build",
     "verify:full": "npm run verify && npm run visual:check",

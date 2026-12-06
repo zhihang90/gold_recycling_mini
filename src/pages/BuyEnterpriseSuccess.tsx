@@ -15,7 +15,7 @@ import { enterpriseOrderDetailPath, routePath } from '@/routes/paths'
 export function BuyEnterpriseSuccessPage() {
   const navigate = useNavigate()
   /** 演示直达：?demo=success 直接渲染成功态，不写存储 */
-  const demo = useDemoScene() === 'success'
+  const demo = useDemoScene('buy.enterprise.success') === 'success'
   const stored = readCheckoutResult()
   const demoResult: CheckoutResult = {
     amount: enterpriseSalePriceOf(100),

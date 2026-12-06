@@ -28,7 +28,7 @@ import { paths } from '@/routes/paths'
 export function WithdrawPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const demo = useDemoScene()
+  const demo = useDemoScene('me.withdraw')
   const member = readMember()
   const isEnterprise = member?.customerType === 'enterprise'
   const walletReview =

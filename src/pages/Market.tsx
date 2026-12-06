@@ -41,26 +41,15 @@ import {
   type Quote,
   type TrendRange,
 } from '@/mocks/market'
-import {
-  enterpriseSalePriceOf,
-  feePerGram,
-  salePriceOf,
-  subscribeGoldPrice,
-} from '@/mocks/pricing'
+import { enterpriseSalePriceOf, feePerGram, salePriceOf, subscribeGoldPrice } from '@/mocks/pricing'
 import { productForGrams } from '@/mocks/goldShop'
 import { isMemberVerified, readMember } from '@/mocks/member'
 import { useIdentity } from '@/lib/features'
-import {
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Info,
-  Newspaper,
-  ShieldAlert,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Info, Newspaper, ShieldAlert } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { useDemoScene } from '@/lib/useDemoScene'
 import { buyDetailPath, loginRedirectState, paths, routePath } from '@/routes/paths'
 
 type MarketScene = 'offline' | 'delay' | 'closed'
@@ -101,7 +90,7 @@ export function MarketScreen({
   enterprisePage?: boolean
 }) {
   const [params] = useSearchParams()
-  const demo = params.get('demo')
+  const demo = useDemoScene('market')
 
   return (
     <TabPage>
@@ -293,7 +282,10 @@ function QuoteView({
         )}
 
         {/* 金价走势：国内 / 国际可展开分时走势 */}
-        <PriceTrendCard statusText={enterprise ? `${dateStr} ${statusLabel}` : undefined} enterprise={enterprise} />
+        <PriceTrendCard
+          statusText={enterprise ? `${dateStr} ${statusLabel}` : undefined}
+          enterprise={enterprise}
+        />
 
         {enterprise ? null : (
           <TradeCard
@@ -306,7 +298,7 @@ function QuoteView({
 
         <NewsSummaryCard
           onOpenDetail={(id) => navigate(`/market/news/${id}`)}
-          onMore={() => navigate('/market/news')}
+          onMore={() => navigate(routePath('market.news'))}
         />
       </div>
 

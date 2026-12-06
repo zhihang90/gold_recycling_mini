@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   ConfirmDialog,
@@ -45,11 +44,7 @@ import { readMember } from '@/mocks/member'
 import { getWalletOperationBlock, getWalletViewState } from '@/mocks/walletOpening'
 import { cn } from '@/lib/utils'
 import { useReviewState } from '@/lib/useReviewState'
-import {
-  ORDER_STATUS_BADGE_TONE,
-  ORDER_STATUS_ICON,
-  ORDER_STATUS_TONE_CLASS,
-} from '@/lib/statusTone'
+import { ORDER_STATUS_BADGE_TONE, ORDER_STATUS_TONE_CLASS } from '@/lib/statusTone'
 import { paths, orderDetailPath, routePath } from '@/routes/paths'
 import {
   activeAfterSaleOf,

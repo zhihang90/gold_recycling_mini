@@ -217,9 +217,8 @@ export function AddressFormPage() {
           <h2 className="pb-2 text-card-title text-foreground">联系人信息</h2>
 
           <div className="grid grid-cols-2 gap-3">
-            <FormField bare label="真实姓名" value={name} onChange={setName} required />
+            <FormField label="真实姓名" value={name} onChange={setName} required />
             <FormField
-              bare
               label="手机号"
               value={phone}
               onChange={setPhone}
@@ -252,7 +251,6 @@ export function AddressFormPage() {
           </div>
 
           <FormField
-            bare
             label="详细地址"
             value={place}
             onChange={setPlace}
@@ -260,14 +258,12 @@ export function AddressFormPage() {
             required
           />
           <FormField
-            bare
             label="门牌号"
             value={doorNo}
             onChange={setDoorNo}
             placeholder="门牌号（选填）（例如：xx栋xx室）"
           />
           <FormField
-            bare
             label="公司名称"
             value={company}
             onChange={setCompany}

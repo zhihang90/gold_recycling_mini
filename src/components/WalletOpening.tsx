@@ -18,7 +18,7 @@ const WALLET_OPENING_STEPS = [
   { key: 'face-verifying', title: '人脸识别' },
 ] as const
 
-export type WalletOpeningStep = (typeof WALLET_OPENING_STEPS)[number]['key']
+type WalletOpeningStep = (typeof WALLET_OPENING_STEPS)[number]['key']
 
 export function WalletOpeningStepPage({
   title,

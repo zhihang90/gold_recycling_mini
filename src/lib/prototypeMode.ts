@@ -24,7 +24,7 @@ function readStoredMode(): PrototypeMode | null {
 }
 
 /** URL 用于刷新/分享，localStorage 用于 PC 下次打开；两者都没有时默认评审。 */
-export function getPrototypeModePreference(): PrototypeMode {
+function getPrototypeModePreference(): PrototypeMode {
   return readUrlMode() ?? readStoredMode() ?? 'review'
 }
 
@@ -55,7 +55,7 @@ export function setPrototypeModePreference(mode: PrototypeMode) {
   window.dispatchEvent(new Event(MODE_CHANGE_EVENT))
 }
 
-export function usePrototypeModePreference() {
+function usePrototypeModePreference() {
   return useSyncExternalStore<PrototypeMode>(
     subscribePrototypeMode,
     getPrototypeModePreference,
@@ -73,7 +73,7 @@ function getDesktopSnapshot() {
   return window.matchMedia(DESKTOP_QUERY).matches
 }
 
-export function useIsDesktop() {
+function useIsDesktop() {
   return useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false)
 }
 

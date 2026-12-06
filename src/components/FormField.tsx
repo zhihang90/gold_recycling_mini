@@ -50,12 +50,6 @@ type FieldProps = {
   unit?: string
   multiline?: boolean
   rows?: number
-  /** 行内标签：标签在左、输入在右，用于登录这类单列表单 */
-  inline?: boolean
-  /** 无边框行式输入：标签作为占位与无障碍名，用底部分隔线分组，用于地址卡这类紧凑表单 */
-  bare?: boolean
-  /** 行内标签宽度与颜色微调，如左列对齐的 80px 灰标签 */
-  labelClassName?: string
   /** 输入框右侧的附加操作，如「获取验证码」 */
   trailing?: ReactNode
   /** 隐藏字段上方的可见标签，占位符已说明字段内容（aria-label 仍保留） */
@@ -64,9 +58,9 @@ type FieldProps = {
 }
 
 /**
- * 表单字段：标签常显 + 输入 + 单位 + 提示 / 错误。
- * 输入高 44，聚焦换主色描边；label 与输入用 useId 关联，错误与提示走 aria-describedby。
- * inline 只改布局，不改变校验与提示行为。
+ * 表单字段：字段名常显 + 输入 + 单位 + 提示 / 错误。
+ * 单行字段默认行内排列（字段名在左、输入右对齐、底部分隔线），多行与隐藏标签沿用上下排列。
+ * label 与输入用 useId 关联，错误与提示走 aria-describedby。
  */
 export function FormField({
   label,
@@ -78,9 +72,6 @@ export function FormField({
   unit,
   multiline = false,
   rows = 3,
-  inline = false,
-  bare = false,
-  labelClassName,
   trailing,
   hideLabel = false,
   className,
@@ -131,92 +122,31 @@ export function FormField({
     ),
   } satisfies TextareaHTMLAttributes<HTMLTextAreaElement>
 
-  if (bare) {
-    return (
-      <div
-        className={cn(
-          'border-b border-border-subtle transition focus-within:border-primary',
-          error && 'border-destructive',
-          className,
-        )}
-      >
-        <div className={cn('flex items-center gap-3', inline && 'min-h-12')}>
-          {inline ? (
-            <label
-              htmlFor={id}
-              className={cn('w-16 shrink-0 whitespace-nowrap text-body text-foreground', labelClassName)}
-            >
-              {label}
-              {required ? <span className="ml-1 text-primary">*</span> : null}
-            </label>
-          ) : null}
-          <input
-            {...shared}
-            ref={inputRef}
-            type={type}
-            inputMode={inputMode}
-            maxLength={maxLength}
-            placeholder={placeholder ?? label}
-            autoComplete={autoComplete}
-            aria-label={label}
-            aria-required={required || undefined}
-            className={cn(shared.className, 'h-11 min-w-0 flex-1 bg-transparent')}
-          />
-          {clearable ? <ClearButton label={label} onClick={handleClear} /> : null}
-        </div>
-        {error ? (
-          <p id={`${id}-error`} className="pb-1 text-caption text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    )
-  }
+  /** 单位、清除与附加操作：行内与上下排列共用，保证右侧顺序一致 */
+  const affixes = (
+    <>
+      {unit ? <span className="shrink-0 text-body text-subtle-foreground">{unit}</span> : null}
+      {clearable ? <ClearButton label={label} onClick={handleClear} /> : null}
+      {trailing ? <span className="shrink-0">{trailing}</span> : null}
+    </>
+  )
 
-  if (inline) {
-    return (
-      <div className={className}>
-        <div
-          className={cn(
-            'flex h-12 items-center gap-3 rounded-sm bg-surface-2 px-3 ring-1 ring-transparent transition',
-            'focus-within:bg-card focus-within:ring-primary',
-            error && 'ring-destructive',
-            disabled && 'bg-muted',
-          )}
-        >
-          <label
-            htmlFor={id}
-            className={cn('w-16 shrink-0 whitespace-nowrap text-label text-ink-700', labelClassName)}
-          >
-            {label}
-            {required ? <span className="ml-1 text-primary">*</span> : null}
-          </label>
-          <input
-            {...shared}
-            ref={inputRef}
-            type={type}
-            inputMode={inputMode}
-            maxLength={maxLength}
-            placeholder={placeholder}
-            autoComplete={autoComplete}
-            className={cn(shared.className, 'min-w-0 flex-1 bg-transparent')}
-          />
-          {unit ? <span className="shrink-0 text-body text-subtle-foreground">{unit}</span> : null}
-          {clearable ? <ClearButton label={label} onClick={handleClear} /> : null}
-          {trailing ? <span className="shrink-0">{trailing}</span> : null}
-        </div>
-        {error ? (
-          <p id={`${id}-error`} className="mt-1 text-caption text-destructive">
-            {error}
-          </p>
-        ) : hint ? (
-          <p id={`${id}-hint`} className="mt-1 text-caption text-subtle-foreground">
-            {hint}
-          </p>
-        ) : null}
-      </div>
-    )
-  }
+  const input = (
+    <input
+      {...shared}
+      ref={inputRef}
+      type={type}
+      inputMode={inputMode}
+      maxLength={maxLength}
+      placeholder={placeholder ?? label}
+      autoComplete={autoComplete}
+      aria-label={label}
+      aria-required={required || undefined}
+      className={cn(shared.className, 'min-w-0 flex-1 bg-transparent')}
+    />
+  )
+
+  const stacked = multiline || hideLabel
 
   return (
     <FieldFrame
@@ -227,6 +157,7 @@ export function FormField({
       hint={hint}
       error={error}
       hideLabel={hideLabel}
+      layout={stacked ? 'stacked' : 'row'}
       className={className}
     >
       {multiline ? (
@@ -249,7 +180,7 @@ export function FormField({
             <ClearButton label={label} onClick={handleClear} className="absolute right-1 top-1" />
           ) : null}
         </div>
-      ) : (
+      ) : hideLabel ? (
         <div
           className={cn(
             'flex h-11 items-center gap-2 rounded-sm bg-card px-3 ring-1 ring-border transition',
@@ -259,6 +190,11 @@ export function FormField({
             readOnly && 'bg-muted',
           )}
         >
+          {input}
+          {affixes}
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
           <input
             {...shared}
             ref={inputRef}
@@ -267,11 +203,9 @@ export function FormField({
             maxLength={maxLength}
             placeholder={placeholder}
             autoComplete={autoComplete}
-            className={cn(shared.className, 'min-w-0 flex-1 bg-transparent')}
+            className={cn(shared.className, 'min-w-0 flex-1 bg-transparent text-right')}
           />
-          {unit ? <span className="shrink-0 text-body text-subtle-foreground">{unit}</span> : null}
-          {clearable ? <ClearButton label={label} onClick={handleClear} /> : null}
-          {trailing ? <span className="shrink-0">{trailing}</span> : null}
+          {affixes}
         </div>
       )}
     </FieldFrame>

@@ -54,7 +54,7 @@ function CartCheck({
 /** 购物车：买金商品暂存与结算入口，中间悬浮购物车按钮的落点页面。 */
 export function CartPage() {
   const navigate = useNavigate()
-  const demoScene = useDemoScene()
+  const demoScene = useDemoScene('cart')
   const review = useReviewState('cart')
   const itemsMode = review.values.items ?? 'auto'
   const modeReview = review.values.mode ?? 'auto'

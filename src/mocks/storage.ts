@@ -8,11 +8,7 @@ import { currentAccountScope } from './accountScope'
  * 登录用户 C 各有一份互不干扰的数据（钱包、订单、发票、地址等）。
  * 登录态本身（MEMBER）与实名暂存不分区，用于确定当前账号分区。
  */
-const UNSCOPED_KEYS = new Set<string>([
-  STORAGE_KEYS.MEMBER,
-  STORAGE_KEYS.PENDING_AUTH,
-  STORAGE_KEYS.LAST_USER_PHONE,
-])
+const UNSCOPED_KEYS = new Set<string>([STORAGE_KEYS.MEMBER, STORAGE_KEYS.PENDING_AUTH])
 
 function rawRead<T>(key: string): T | null {
   try {

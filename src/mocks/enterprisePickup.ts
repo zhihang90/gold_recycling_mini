@@ -30,7 +30,7 @@ export interface PickupAppointment {
   slot: string
 }
 
-export interface PickupDay {
+interface PickupDay {
   date: string
   label: string
   weekday: string

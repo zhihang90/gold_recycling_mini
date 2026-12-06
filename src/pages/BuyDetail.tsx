@@ -7,7 +7,6 @@ import {
   MediaVisual,
   PriceText,
   SegmentedTabs,
-  TextLink,
   Toast,
 } from '@/components'
 import { useEffect, useState } from 'react'

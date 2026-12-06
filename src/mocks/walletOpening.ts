@@ -23,8 +23,8 @@ export type PersonalWalletOpeningStatus =
   | 'failed'
   | 'opened'
 
-export type WalletUsageStatus = 'normal' | 'frozen'
-export type WalletDisplayStatus = 'unopened' | 'opening' | 'failed' | 'opened'
+type WalletUsageStatus = 'normal' | 'frozen'
+type WalletDisplayStatus = 'unopened' | 'opening' | 'failed' | 'opened'
 
 export interface WalletBankDraft {
   accountType: 'personal'
@@ -35,7 +35,7 @@ export interface WalletBankDraft {
   reservedPhone: string
 }
 
-export interface PersonalWalletOpening {
+interface PersonalWalletOpening {
   status: PersonalWalletOpeningStatus
   usageStatus: WalletUsageStatus
   applicationId?: string
@@ -48,7 +48,7 @@ export interface PersonalWalletOpening {
   openedAt?: number
 }
 
-export interface WalletViewState {
+interface WalletViewState {
   identity: 'individual' | 'enterprise' | 'none'
   loggedIn: boolean
   verified: boolean
@@ -65,7 +65,7 @@ export interface WalletOperationBlock {
   path: string
 }
 
-export function createDefaultWalletOpening(): PersonalWalletOpening {
+function createDefaultWalletOpening(): PersonalWalletOpening {
   return { status: 'unopened', usageStatus: 'normal' }
 }
 
@@ -92,7 +92,7 @@ export function usePersonalWalletOpening(reviewStatus = 'auto') {
   return applyPersonalReview(application, reviewStatus)
 }
 
-export function readPersonalWalletOpening() {
+function readPersonalWalletOpening() {
   syncWalletOpeningScope()
   return walletOpeningStore.getState()
 }
@@ -185,12 +185,6 @@ export function restartPersonalWalletOpening() {
     accountAgreementAccepted: false,
     failureReason: undefined,
   })
-}
-
-export function setPersonalWalletUsageStatus(usageStatus: WalletUsageStatus) {
-  const current = readPersonalWalletOpening()
-  if (current.status !== 'opened') return current
-  return updateWalletOpening({ usageStatus })
 }
 
 /** 开通成功与开户卡写入保持同一次业务动作，重复进入不会重复申请或加卡。 */
