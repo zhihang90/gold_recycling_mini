@@ -30,17 +30,17 @@ export function WalletOpenPage() {
   const navigate = useNavigate()
   const [agreed, setAgreed] = useState(false)
   const review = useReviewState('me.wallet.open')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
-  const wallet = getWalletViewState(readMember())
-  const accessBlock = getPersonalWalletOpeningAccessBlock(wallet)
+  const reviewing = review.reviewMode
+  const application = usePersonalWalletOpening(reviewing ? 'unopened' : 'auto')
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
 
   if (accessBlock) {
     return <WalletOperationGate title="开通钱包" block={accessBlock} />
   }
-  if (application.status !== 'unopened') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'unopened') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
 
   return (
@@ -53,7 +53,7 @@ export function WalletOpenPage() {
           disabled={!agreed}
           onClick={() => {
             if (!reviewing) startPersonalWalletOpening()
-            navigate(personalWalletOpeningPath('identity', reviewing ? 'identity' : 'auto'))
+            navigate(review.reviewPath(personalWalletOpeningPath('identity')))
           }}
         >
           个人开通

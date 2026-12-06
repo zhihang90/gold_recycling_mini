@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { REVIEW_STATES, type ReviewStateGroup } from '@/routes/reviewStates'
-
-const DESKTOP_QUERY = '(min-width: 900px)'
+import { usePrototypeMode } from '@/lib/prototypeMode'
 const PARAM_PREFIX = 'rv_'
 const CHANGE_EVENT = 'review-state:change'
 /** 没有登记评审状态的路由复用同一空数组，避免每次渲染产生新引用 */
@@ -18,21 +17,6 @@ function emitChange(routeId: string, values: Record<string, string>) {
   window.dispatchEvent(
     new CustomEvent<ReviewStateChange>(CHANGE_EVENT, { detail: { routeId, values } }),
   )
-}
-
-function subscribeDesktop(callback: () => void) {
-  const media = window.matchMedia(DESKTOP_QUERY)
-  media.addEventListener('change', callback)
-  return () => media.removeEventListener('change', callback)
-}
-
-function getDesktopSnapshot() {
-  return window.matchMedia(DESKTOP_QUERY).matches
-}
-
-/** 与 Layout 的桌面断点保持一致；手机端不启用评审状态 */
-export function useIsDesktop() {
-  return useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false)
 }
 
 function optionValues(group: ReviewStateGroup) {
@@ -85,39 +69,45 @@ function resolveFromParams(
  */
 export function useReviewState(routeId: string) {
   const groups = REVIEW_STATES[routeId] ?? EMPTY_GROUPS
-  const isDesktop = useIsDesktop()
+  const { isDesktop, mode } = usePrototypeMode()
+  const isReviewDesktop = isDesktop && mode === 'review'
   const [searchParams, setSearchParams] = useSearchParams()
+  /** 仅标识“允许只读评审本页”，与 rv_ 业务/局部状态参数分开。 */
+  const reviewMode =
+    isReviewDesktop &&
+    (searchParams.get('rv_review') === '1' ||
+      groups.some((group) => searchParams.has(`${PARAM_PREFIX}${group.id}`)))
   const [state, setState] = useState<Record<string, string>>(() =>
     resolveFromParams(groups, searchParams),
   )
 
   useEffect(() => {
-    if (!isDesktop) return
+    if (!isReviewDesktop) return
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<ReviewStateChange>).detail
       if (detail?.routeId === routeId) setState(detail.values)
     }
     window.addEventListener(CHANGE_EVENT, handler)
     return () => window.removeEventListener(CHANGE_EVENT, handler)
-  }, [isDesktop, routeId])
+  }, [isReviewDesktop, routeId])
 
   /** URL 变化（页内切换、浏览器前进/后退、手动改地址）时重新解析 */
   useEffect(() => {
-    if (!isDesktop) return
+    if (!isReviewDesktop) return
     setState(resolveFromParams(groups, searchParams))
-  }, [groups, isDesktop, searchParams])
+  }, [groups, isReviewDesktop, searchParams])
 
   const values = useMemo(() => {
-    if (!isDesktop) return defaultValues(groups)
+    if (!isReviewDesktop) return defaultValues(groups)
     return groups.reduce<Record<string, string>>((result, group) => {
       result[group.id] = state[group.id] ?? group.defaultValue
       return result
     }, {})
-  }, [groups, isDesktop, state])
+  }, [groups, isReviewDesktop, state])
 
   const setValue = useCallback(
     (groupId: string, value: string) => {
-      if (!isDesktop) return
+      if (!isReviewDesktop) return
       const group = groups.find((item) => item.id === groupId)
       if (!group || !optionValues(group).includes(value)) return
 
@@ -126,6 +116,8 @@ export function useReviewState(routeId: string) {
       emitChange(routeId, nextValues)
 
       const nextParams = new URLSearchParams(searchParams)
+      /** 面板操作只更新当前页查询参数，并进入只读评审，不改变路由路径。 */
+      nextParams.set('rv_review', '1')
       /** 同步本次改动与因联动被重置的依赖组，其余组的参数保持不变 */
       groups.forEach((item) => {
         if (item.id !== groupId && nextValues[item.id] === state[item.id]) return
@@ -139,11 +131,11 @@ export function useReviewState(routeId: string) {
       })
       setSearchParams(nextParams, { replace: true })
     },
-    [groups, isDesktop, routeId, searchParams, setSearchParams, state],
+    [groups, isReviewDesktop, routeId, searchParams, setSearchParams, state],
   )
 
   const reset = useCallback(() => {
-    if (!isDesktop) return
+    if (!isReviewDesktop) return
     const defaults = defaultValues(groups)
     setState(defaults)
     emitChange(routeId, defaults)
@@ -151,9 +143,21 @@ export function useReviewState(routeId: string) {
     const nextParams = new URLSearchParams(searchParams)
     groups.forEach((group) => nextParams.delete(`${PARAM_PREFIX}${group.id}`))
     setSearchParams(nextParams, { replace: true })
-  }, [groups, isDesktop, routeId, searchParams, setSearchParams])
+  }, [groups, isReviewDesktop, routeId, searchParams, setSearchParams])
+
+  /** 页面内业务按钮进入下一步时，仅延续只读标记，不携带上一页的局部状态。 */
+  const reviewPath = useCallback(
+    (path: string) => {
+      if (!reviewMode) return path
+      const [pathname, query = ''] = path.split('?')
+      const params = new URLSearchParams(query)
+      params.set('rv_review', '1')
+      return `${pathname}?${params.toString()}`
+    },
+    [reviewMode],
+  )
 
   const active = groups.some((group) => values[group.id] !== group.defaultValue)
 
-  return { groups, values, setValue, reset, active, isDesktop }
+  return { groups, values, setValue, reset, active, isDesktop: isReviewDesktop, reviewMode, reviewPath }
 }

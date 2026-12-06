@@ -67,7 +67,7 @@ interface RouteMeta {
   visualQuery?: string
   /** 路由存在但从演示菜单隐藏（如从列表进入的真实详情页） */
   hidden?: boolean
-  /** 依赖前置流程状态的步骤页：未注册用户身份下左栏置灰，避免从菜单跳过必需流程 */
+  /** 依赖前置流程状态的步骤页：左栏通过 menuPath 提供可独立评审的示例入口 */
   flowStep?: boolean
 }
 
@@ -240,7 +240,7 @@ const ROUTE_DEFINITIONS = [
     section: '个人买金',
     order: 25,
     page: 'BuyAfterSaleApply',
-    menuPath: '/orders/buy/after-sale/apply?orderId=SO20261128007',
+    menuPath: '/orders/buy/after-sale/apply?orderId=SO20261128007&rv_review=1&rv_state=form',
     visual: false,
     flowStep: true,
   },
@@ -584,7 +584,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '发票管理',
     order: 33.1,
-    menuPath: '/me/invoices/INV20261120001',
+    menuPath: '/me/invoices/INVA20261127002',
     page: 'InvoiceDetail',
     visual: false,
   },
@@ -597,7 +597,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '发票管理',
     order: 33.2,
-    menuPath: '/me/invoices/apply?orderId=SO20261112002&orderType=sales',
+    menuPath: '/me/invoices/apply?orderId=SOA20261030010&orderType=sales',
     page: 'InvoiceApply',
     visual: false,
   },
@@ -610,6 +610,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.7,
+    menuPath: '/me/wallet/open?rv_review=1',
     page: 'WalletOpen',
     visual: false,
   },
@@ -622,6 +623,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.701,
+    menuPath: '/me/wallet/open/identity?rv_review=1',
     page: 'WalletOpenIdentity',
     visual: false,
     flowStep: true,
@@ -635,6 +637,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.702,
+    menuPath: '/me/wallet/open/bank?rv_review=1',
     page: 'WalletOpenBank',
     visual: false,
     flowStep: true,
@@ -648,6 +651,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.703,
+    menuPath: '/me/wallet/open/signing?rv_review=1',
     page: 'WalletOpenSigning',
     visual: false,
     flowStep: true,
@@ -661,6 +665,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.704,
+    menuPath: '/me/wallet/open/agreement?rv_review=1',
     page: 'WalletOpenAgreement',
     visual: false,
     flowStep: true,
@@ -674,6 +679,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.705,
+    menuPath: '/me/wallet/open/face?rv_review=1',
     page: 'WalletOpenFace',
     visual: false,
     flowStep: true,
@@ -687,6 +693,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.706,
+    menuPath: '/me/wallet/open/result?rv_review=1',
     page: 'WalletOpenResult',
     visual: false,
     flowStep: true,
@@ -724,6 +731,7 @@ const ROUTE_DEFINITIONS = [
     group: '我的 Tab',
     section: '钱包',
     order: 40.72,
+    menuPath: '/me/wallet?rv_review=1&rv_wallet=opened',
     page: 'Wallet',
     visual: false,
   },

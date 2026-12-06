@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ScanFace, X } from 'lucide-react'
 import { Button, PersonalKycStepPage, Toast } from '@/components'
 import { cn } from '@/lib/utils'
-import { useIsDesktop, useReviewState } from '@/lib/useReviewState'
+import { useReviewState } from '@/lib/useReviewState'
+import { usePrototypeMode } from '@/lib/prototypeMode'
 import {
   markPendingRealNameFaceVerified,
   readMember,
@@ -33,8 +34,8 @@ export function RealNameAuthFacePage() {
   const [stage, setStage] = useState<Stage>(forceFailed ? 'failed' : 'scanning')
   const [step, setStep] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
-  /** PC 原型评审停在成功态，不自动跳走；手机端保留真实流程的自动返回 */
-  const isDesktop = useIsDesktop()
+  /** 需求评审停在成功态；手机与 PC 用户体验均保留真实流程的自动返回。 */
+  const { isReview } = usePrototypeMode()
 
   useEffect(() => {
     if (forceFailed && !retried) {
@@ -57,14 +58,14 @@ export function RealNameAuthFacePage() {
 
         setStage('success')
         setToast('已通过')
-        if (!isDesktop) at(() => navigate(esignPath, { replace: true }), 1400)
+        if (!isReview) at(() => navigate(esignPath, { replace: true }), 1400)
       } catch {
         setStage('failed')
       }
     }, 5200)
 
     return () => timers.forEach((id) => window.clearTimeout(id))
-  }, [auth, esignPath, forceFailed, isDesktop, navigate, retried])
+  }, [auth, esignPath, forceFailed, isReview, navigate, retried])
 
   const retry = () => {
     setRetried(true)

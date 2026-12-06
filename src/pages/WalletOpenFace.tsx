@@ -18,16 +18,17 @@ type FaceStage = 'idle' | 'scanning' | 'failed' | 'success'
 export function WalletOpenFacePage() {
   const navigate = useNavigate()
   const review = useReviewState('me.wallet.open.face')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
+  const reviewing = review.reviewMode
+  const reviewResult = review.values.result
+  const reviewPath = review.reviewPath
+  const application = usePersonalWalletOpening(reviewing ? 'face-verifying' : 'auto')
   const [stage, setStage] = useState<FaceStage>('idle')
   const [retried, setRetried] = useState(false)
 
   useEffect(() => {
     if (stage !== 'scanning') return
     const timer = window.setTimeout(() => {
-      if (review.values.result === 'failed' && !retried) {
+      if (reviewResult === 'failed' && !retried) {
         setStage('failed')
         return
       }
@@ -36,7 +37,7 @@ export function WalletOpenFacePage() {
         setStage('success')
         navigate(
           reviewing
-            ? `${routePath('me.wallet.open.result')}?rv_wallet=opened`
+            ? reviewPath(`${routePath('me.wallet.open.result')}?rv_wallet=opened`)
             : routePath('me.wallet.open.result'),
           { replace: true },
         )
@@ -45,14 +46,16 @@ export function WalletOpenFacePage() {
       }
     }, 1800)
     return () => window.clearTimeout(timer)
-  }, [navigate, retried, review.values.result, reviewing, stage])
+  }, [navigate, retried, reviewPath, reviewResult, reviewing, stage])
 
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
   if (accessBlock) {
     return <WalletOperationGate title="人脸识别" block={accessBlock} />
   }
-  if (application.status !== 'face-verifying') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'face-verifying') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
 
   const Icon =

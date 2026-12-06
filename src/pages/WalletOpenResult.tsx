@@ -15,10 +15,12 @@ import { routePath } from '@/routes/paths'
 export function WalletOpenResultPage() {
   const navigate = useNavigate()
   const review = useReviewState('me.wallet.open.result')
+  const reviewing = review.reviewMode
   const reviewWallet = review.values.wallet ?? 'auto'
+  const effectiveReviewWallet = reviewing && reviewWallet === 'auto' ? 'opened' : reviewWallet
   const member = readMember()
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(member))
-  const wallet = getWalletViewState(member, reviewWallet)
+  const wallet = getWalletViewState(member, effectiveReviewWallet)
+  const accessBlock = reviewing ? null : getPersonalWalletOpeningAccessBlock(wallet)
   const status = wallet.detailStatus as PersonalWalletOpeningStatus
   const frozen = status === 'opened' && wallet.usageStatus === 'frozen'
 
@@ -58,17 +60,21 @@ export function WalletOpenResultPage() {
 
   const act = () => {
     if (status === 'opened') {
-      navigate(personalWalletOpeningPath('opened', reviewWallet), {
-        state: { from: routePath('me'), walletReview: reviewWallet },
+      const walletState = effectiveReviewWallet === 'frozen' ? 'frozen' : 'opened'
+      const path = reviewing
+        ? `${routePath('me.wallet')}?rv_wallet=${walletState}`
+        : personalWalletOpeningPath('opened')
+      navigate(review.reviewPath(path), {
+        state: { from: routePath('me'), walletReview: effectiveReviewWallet },
       })
       return
     }
     if (status === 'failed') {
-      if (reviewWallet === 'auto') restartPersonalWalletOpening()
-      navigate(personalWalletOpeningPath('identity', reviewWallet === 'auto' ? 'auto' : 'identity'))
+      if (!reviewing) restartPersonalWalletOpening()
+      navigate(review.reviewPath(personalWalletOpeningPath('identity')))
       return
     }
-    navigate(personalWalletOpeningPath(status, reviewWallet))
+    navigate(review.reviewPath(personalWalletOpeningPath(status)))
   }
 
   return (

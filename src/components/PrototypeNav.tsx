@@ -7,15 +7,12 @@ import { ROUTE_AUDIENCE_LABEL } from '@/routes/manifest'
 import { useIdentity, type DemoIdentity } from '@/lib/features'
 import { seedAccountIfEmpty } from '@/mocks/accountSeed'
 import {
-  clearMember,
   DEMO_ENTERPRISE_PHONE,
   DEMO_INDIVIDUAL_PHONE,
   isDemoAccount,
   readMember,
   saveMember,
 } from '@/mocks/member'
-import { readSession } from '@/mocks/storage'
-import { STORAGE_KEYS } from '@/mocks/keys'
 import { paths, routePath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +42,7 @@ export function PrototypeNav() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const identity = useIdentity()
-  /** 当前登录账号：A/B 为内置演示账号，其余为「当前账号」C */
+  /** 两个示例角色以外的登录态只显示中性提示，不作为第三个示例角色。 */
   const member = readMember()
   const role: DemoIdentity | 'current' =
     member && isDemoAccount(member.phone)
@@ -62,6 +59,16 @@ export function PrototypeNav() {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const [resetOpen, setResetOpen] = useState(false)
 
+  // 评审模式首次打开默认选中「个人张三」：没有登录态时自动载入个人示例账号并播种样例
+  useEffect(() => {
+    if (readMember()) return
+    saveMember(DEMO_INDIVIDUAL_PHONE)
+    // 存储不可用时保持未登录，避免保存失败后反复刷新
+    if (!readMember()) return
+    seedAccountIfEmpty('individual')
+    window.location.reload()
+  }, [])
+
   // 路由变化（含切换账号后落地默认页）时，同步展开当前页所在分组
   useEffect(() => {
     const group = groupOfPath(current)
@@ -73,10 +80,7 @@ export function PrototypeNav() {
     .filter((g) => g.title !== '公共组件库')
     .reduce((sum, g) => sum + g.sections.reduce((s, sec) => s + sec.items.length, 0), 0)
 
-  /**
-   * 切到具体演示角色时，隐藏另一角色的菜单以减少空间占用与干扰；
-   * 「当前账号」不过滤，保留置灰（locked）的全量预览方式。
-   */
+  /** 示例角色隐藏另一角色菜单；普通体验账号保留全量页面评审入口。 */
   const hideAudience: DemoIdentity | null =
     role === 'individual' ? 'enterprise' : role === 'enterprise' ? 'individual' : null
   /** 过滤掉另一角色的条目，并连带隐藏被掏空的 section 与 group */
@@ -99,7 +103,8 @@ export function PrototypeNav() {
    * 首次切到某账号时播种该账号样例数据；已存在的账号保留各自改动。
    */
   const switchIdentity = (next: DemoIdentity) => {
-    if (readMember()?.customerType === next) return
+    const currentMember = readMember()
+    if (currentMember?.customerType === next && isDemoAccount(currentMember.phone)) return
     saveMember(next === 'enterprise' ? DEMO_ENTERPRISE_PHONE : DEMO_INDIVIDUAL_PHONE)
     seedAccountIfEmpty(next)
     const homePath = next === 'enterprise' ? routePath('market.enterprise') : paths.home
@@ -107,28 +112,7 @@ export function PrototypeNav() {
     window.location.reload()
   }
 
-  /** 三个角色：个人张三 / 企业周大福 / 当前账号（恢复上次登录的普通账号；无账号则去登录） */
-  const switchRole = (next: DemoIdentity | 'current') => {
-    if (next !== 'current') {
-      if (role !== next) switchIdentity(next)
-      return
-    }
-    // 已是普通账号，无需切换
-    if (member && !isDemoAccount(member.phone)) return
-    const lastPhone = readSession<string>(STORAGE_KEYS.LAST_USER_PHONE)
-    if (lastPhone && !isDemoAccount(lastPhone)) {
-      saveMember(lastPhone)
-      seedAccountIfEmpty('new')
-      window.location.hash = `#${paths.home}`
-      window.location.reload()
-      return
-    }
-    // 没有个人普通账号：退出演示登录态，切到「当前账号」并进入登录页
-    clearMember()
-    navigate(paths.login)
-  }
-
-  /** 还原为首次打开网站的数据模型：清空登录态、支付密码与全部演示数据，评审开关恢复默认 */
+  /** 还原为首次打开网站的数据模型：清空各账号样例与评审开关，重新载入默认示例角色 */
   const resetPrototype = () => {
     try {
       sessionStorage.clear()
@@ -163,39 +147,56 @@ export function PrototypeNav() {
         </div>
       </div>
 
-      {/* 用户身份：三份数据一一对应，未注册用户可恢复上次登录的普通账号 */}
+      {/* 示例角色：两份数据相互独立；普通体验账号不作为第三个示例角色。 */}
       <div className="mb-2 rounded-lg bg-surface/70 px-3 py-2 ring-1 ring-border-subtle">
         <div className="mb-1.5 flex items-center justify-between text-caption text-subtle-foreground">
-          <span>用户身份</span>
+          <span title="切换预置账号及其独立数据；真实注册和登录请在用户体验模式操作">
+            示例角色
+          </span>
           <span className="tabular">{maskedPhone}</span>
         </div>
-        <div className="flex gap-1.5">
+        <div role="radiogroup" aria-label="示例角色" className="flex gap-1.5">
           {(
             [
-              { key: 'individual' as const, label: '个人张三' },
-              { key: 'enterprise' as const, label: '企业周大福' },
-              { key: 'current' as const, label: '未注册用户' },
+              {
+                key: 'individual' as const,
+                label: '个人张三',
+                tip: '个人已实名，用于评审个人买金、钱包开通、充值提现等页面。',
+              },
+              {
+                key: 'enterprise' as const,
+                label: '企业周大福',
+                tip: '企业已认证，用于评审企业买金、对公资金、自提核销等页面。',
+              },
             ]
-          ).map((item) => {
-            const active = role === item.key
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => switchRole(item.key)}
+          ).map((item) => (
+            <label key={item.key} className="flex-1 cursor-pointer" title={item.tip}>
+              <input
+                type="radio"
+                name="prototype-role"
+                value={item.key}
+                checked={role === item.key}
+                onChange={() => switchIdentity(item.key)}
+                className="peer sr-only"
+              />
+              <span
                 className={cn(
-                  'flex-1 rounded-md px-2 py-1 text-caption transition',
-                  active
+                  'block rounded-md px-2 py-1 text-center text-caption transition peer-focus-visible:ring-2 peer-focus-visible:ring-primary',
+                  role === item.key
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-card text-muted-foreground ring-1 ring-border hover:text-foreground',
                 )}
               >
                 {item.label}
-              </button>
-            )
-          })}
+              </span>
+            </label>
+          ))}
         </div>
+        {role === 'current' ? (
+          <div className="mt-1.5 text-caption text-subtle-foreground">
+            {member ? '当前为体验账号，可选择上方示例角色' : '当前未登录，可选择示例角色或从登录页体验'}
+          </div>
+        ) : null}
       </div>
 
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
@@ -274,15 +275,11 @@ export function PrototypeNav() {
                           <div className="grid grid-cols-4 gap-1.5 px-2 pb-2">
                             {section.items.map((item) => {
                               const active = item.path === current
-                              /** 当前身份为个人时锁定企业菜单，反之亦然；公共菜单始终可用 */
+                              /** 只隔离另一业务角色；流程进度不限制桌面评审菜单。 */
                               const audienceLocked =
                                 item.audience !== 'common' && item.audience !== identity
-                              /** 未注册用户身份下锁定流程步骤页，避免从菜单跳过前置流程 */
-                              const flowLocked = role === 'current' && item.flowStep === true
-                              const locked = audienceLocked || flowLocked
-                              const lockTitle = flowLocked
-                                ? `${item.label}（流程页，请切换个人张三 / 企业周大福后体验）`
-                                : `${item.label}（仅${ROUTE_AUDIENCE_LABEL[item.audience]}用户可用）`
+                              const locked = audienceLocked
+                              const lockTitle = `${item.label}（仅${ROUTE_AUDIENCE_LABEL[item.audience]}用户可用）`
                               return (
                                 <button
                                   key={item.path}
@@ -380,7 +377,7 @@ export function PrototypeNav() {
       <ConfirmDialog
         open={resetOpen}
         title="重新初始化原型？"
-        description="将清空登录状态、认证进度、订单与核销记录，并恢复默认评审开关。"
+        description="将清空认证进度、订单与核销记录、支付密码与评审开关，并恢复为默认示例角色「个人张三」。"
         confirmText="重新初始化"
         tone="danger"
         onConfirm={resetPrototype}

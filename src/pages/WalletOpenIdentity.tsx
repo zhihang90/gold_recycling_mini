@@ -3,6 +3,7 @@ import { Button, Card, InlineNotice, KeyValueRow, WalletOpeningStepPage, WalletO
 import { readMember } from '@/mocks/member'
 import { useReviewState } from '@/lib/useReviewState'
 import {
+  REVIEW_WALLET_REAL_NAME,
   confirmWalletIdentity,
   getPersonalWalletOpeningAccessBlock,
   getWalletViewState,
@@ -15,18 +16,19 @@ import {
 export function WalletOpenIdentityPage() {
   const navigate = useNavigate()
   const member = readMember()
-  const auth = member?.realNameAuth
   const review = useReviewState('me.wallet.open.identity')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(member))
+  const reviewing = review.reviewMode
+  const auth = member?.realNameAuth ?? (reviewing ? REVIEW_WALLET_REAL_NAME : undefined)
+  const application = usePersonalWalletOpening(reviewing ? 'identity' : 'auto')
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(member))
 
   if (accessBlock) {
     return <WalletOperationGate title="身份信息确认" block={accessBlock} />
   }
-  if (application.status !== 'identity') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'identity') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
 
   return (
@@ -41,7 +43,7 @@ export function WalletOpenIdentityPage() {
           disabled={!auth?.verifiedAt}
           onClick={() => {
             if (!reviewing) confirmWalletIdentity()
-            navigate(personalWalletOpeningPath('bank-binding', reviewing ? 'bank-binding' : 'auto'))
+            navigate(review.reviewPath(personalWalletOpeningPath('bank-binding')))
           }}
         >
           下一步

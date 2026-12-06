@@ -4,11 +4,13 @@ import { currentAccountScope } from './accountScope'
 import { ensureWalletOpeningBankAccount } from './bankAccounts'
 import { STORAGE_KEYS } from './keys'
 import {
+  DEMO_REAL_NAME,
   getAuthSummary,
   getEnterpriseAuthStatus,
   readMember,
   type KycStatus,
   type Member,
+  type RealNameAuth,
 } from './member'
 import { readSession, writeSession } from './storage'
 
@@ -97,6 +99,20 @@ export function readPersonalWalletOpening() {
 
 export function resetPersonalWalletOpening() {
   return commitWalletOpening(createDefaultWalletOpening())
+}
+
+/** 样例账号播种：已开通且正常使用的个人钱包，开户卡快照与收款账户保持同一张卡 */
+export function seedPersonalWalletOpened(bank: WalletBankDraft) {
+  const now = Date.now()
+  return commitWalletOpening({
+    status: 'opened',
+    usageStatus: 'normal',
+    applicationId: 'WO-DEMO-OPENED',
+    bank,
+    accountAgreementAccepted: true,
+    openedAt: now,
+    updatedAt: now,
+  })
 }
 
 function commitWalletOpening(next: PersonalWalletOpening) {
@@ -216,6 +232,15 @@ function enterpriseDisplayStatus(status: KycStatus | 'unstarted'): WalletDisplay
   return 'opening'
 }
 
+/** 未登录或未实名账号打开评审链接时，仍提供完整只读实名资料。 */
+export const REVIEW_WALLET_REAL_NAME: RealNameAuth = {
+  name: DEMO_REAL_NAME.name,
+  idNo: DEMO_REAL_NAME.idNo,
+  idFront: DEMO_REAL_NAME.photos.front,
+  idBack: DEMO_REAL_NAME.photos.back,
+  verifiedAt: Date.UTC(2026, 0, 1),
+}
+
 const REVIEW_BANK: WalletBankDraft = {
   accountType: 'personal',
   city: '广东 深圳',
@@ -275,10 +300,12 @@ export function getWalletViewState(member: Member | null, reviewStatus = 'auto')
     }
   }
 
-  if (auth.identity === 'individual' && auth.status === 'passed') {
+  const reviewingPersonal = reviewStatus !== 'auto'
+  if ((auth.identity === 'individual' && auth.status === 'passed') || reviewingPersonal) {
     const application = applyPersonalReview(readPersonalWalletOpening(), reviewStatus)
     return {
       identity: 'individual',
+      /** 显式评审态只构造个人展示快照，不受当前账号登录与实名进度限制。 */
       loggedIn: true,
       verified: true,
       displayStatus: personalDisplayStatus(application.status),

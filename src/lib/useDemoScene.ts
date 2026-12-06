@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { usePrototypeMode } from '@/lib/prototypeMode'
 
 /**
  * 演示直达参数：?demo=<scene> 时页面用固定样例渲染，不写入本地存储。
@@ -7,7 +8,8 @@ import { useSearchParams } from 'react-router-dom'
  */
 export function useDemoScene() {
   const [searchParams] = useSearchParams()
-  return searchParams.get('demo')
+  const { isReview } = usePrototypeMode()
+  return isReview ? searchParams.get('demo') : null
 }
 
 interface SheetScene {
@@ -26,10 +28,11 @@ interface SheetScene {
  */
 export function useSheetScene(): SheetScene {
   const [searchParams] = useSearchParams()
-  const sheet = searchParams.get('sheet')
+  const { isReview } = usePrototypeMode()
+  const sheet = isReview ? searchParams.get('sheet') : null
   return {
     sheet,
-    state: searchParams.get('state'),
+    state: isReview ? searchParams.get('state') : null,
     is: (name: string) => sheet === name,
   }
 }

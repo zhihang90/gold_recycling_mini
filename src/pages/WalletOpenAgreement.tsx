@@ -14,6 +14,7 @@ import { maskCardNo } from '@/mocks/bankAccounts'
 import { readMember } from '@/mocks/member'
 import { useReviewState } from '@/lib/useReviewState'
 import {
+  REVIEW_WALLET_REAL_NAME,
   confirmWalletAgreement,
   getPersonalWalletOpeningAccessBlock,
   getWalletViewState,
@@ -28,20 +29,21 @@ import { routePath } from '@/routes/paths'
 export function WalletOpenAgreementPage() {
   const navigate = useNavigate()
   const review = useReviewState('me.wallet.open.agreement')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
-  const auth = readMember()?.realNameAuth
+  const reviewing = review.reviewMode
+  const application = usePersonalWalletOpening(reviewing ? 'signing' : 'auto')
+  const auth = readMember()?.realNameAuth ?? (reviewing ? REVIEW_WALLET_REAL_NAME : undefined)
   const bank = application.bank
   const [agreed, setAgreed] = useState(Boolean(application.accountAgreementAccepted))
   const [error, setError] = useState<string | undefined>()
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
 
   if (accessBlock) {
     return <WalletOperationGate title="机构协议确认" block={accessBlock} />
   }
-  if (application.status !== 'signing') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'signing') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
   if (!bank) {
     return (
@@ -70,11 +72,7 @@ export function WalletOpenAgreementPage() {
               return
             }
             if (!reviewing) confirmWalletAgreement()
-            navigate(
-              reviewing
-                ? `${routePath('me.wallet.open.face')}?rv_wallet=face-verifying`
-                : routePath('me.wallet.open.face'),
-            )
+            navigate(review.reviewPath(routePath('me.wallet.open.face')))
           }}
         >
           下一步

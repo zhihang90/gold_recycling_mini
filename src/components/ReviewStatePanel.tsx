@@ -42,13 +42,14 @@ function ReviewStatePanelForRoute({ route }: { route: AppRoute }) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  /** 恢复默认：当前页回到默认态，并清掉地址栏残留的评审参数 */
+  /** 恢复默认：保持当前路由与只读评审，仅清除本页的局部状态参数。 */
   const resetAll = () => {
     reset()
     const next = new URLSearchParams(searchParams)
     Array.from(next.keys())
-      .filter((key) => key.startsWith('rv_'))
+      .filter((key) => key.startsWith('rv_') && key !== 'rv_review')
       .forEach((key) => next.delete(key))
+    next.set('rv_review', '1')
     setSearchParams(next, { replace: true })
   }
   const [open, setOpen] = useState(() =>

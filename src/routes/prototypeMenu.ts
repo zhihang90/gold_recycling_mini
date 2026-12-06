@@ -5,7 +5,7 @@ interface PrototypeMenuItem {
   path: string
   /** 角色标签：个人 / 企业 / 公共，用于区分同名页面 */
   audience: RouteAudience
-  /** 依赖前置流程状态的步骤页 */
+  /** 依赖前置流程状态的步骤页；只作元数据，不限制菜单点击 */
   flowStep?: boolean
 }
 

@@ -29,18 +29,19 @@ type BankField = keyof WalletBankDraft
 export function WalletOpenBankPage() {
   const navigate = useNavigate()
   const review = useReviewState('me.wallet.open.bank')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
+  const reviewing = review.reviewMode
+  const application = usePersonalWalletOpening(reviewing ? 'bank-binding' : 'auto')
   const [draft, setDraft] = useState<WalletBankDraft>(application.bank ?? EMPTY_BANK)
   const [errors, setErrors] = useState<Partial<Record<BankField, string>>>({})
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
 
   if (accessBlock) {
     return <WalletOperationGate title="绑定银行卡" block={accessBlock} />
   }
-  if (application.status !== 'bank-binding') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'bank-binding') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
 
   const update = (field: BankField, value: string) => {
@@ -61,7 +62,7 @@ export function WalletOpenBankPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
     if (!reviewing) submitWalletBank({ ...draft, cardNo })
-    navigate(personalWalletOpeningPath('signing', reviewing ? 'signing' : 'auto'))
+    navigate(review.reviewPath(personalWalletOpeningPath('signing')))
   }
 
   return (

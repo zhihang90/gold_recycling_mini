@@ -1,26 +1,36 @@
-import { Layout, PrototypeNav, EmptyState, PageHeader, PageShell } from '@/components'
+import { Layout, PrototypeModeSwitch, PrototypeNav, EmptyState, PageHeader, PageShell } from '@/components'
 import { useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { APP_ROUTES, isTabPath, matchRoute } from '@/routes/routes.config'
 import { paths, routePath } from '@/routes/paths'
+import { clearPrototypeReviewSearch, usePrototypeMode } from '@/lib/prototypeMode'
 
 function NotFoundPage() {
   return (
     <PageShell>
       <PageHeader title="页面不存在" showBack={false} />
-      <EmptyState title="页面不存在" description="请从左侧页面导航重新选择" />
+      <EmptyState title="页面不存在" description="请检查访问地址是否正确" />
     </PageShell>
   )
 }
 
 export default function App() {
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const { isReview, isExperience } = usePrototypeMode()
 
   useEffect(() => {
     const route = matchRoute(pathname)
     document.title = route ? (route.pageTitle ?? route.label) : '页面不存在'
   }, [pathname])
+
+  useEffect(() => {
+    if (!isExperience) return
+    const cleaned = clearPrototypeReviewSearch(search)
+    if (cleaned === search.replace(/^\?/, '')) return
+    navigate({ pathname, search: cleaned ? `?${cleaned}` : '' }, { replace: true })
+  }, [isExperience, navigate, pathname, search])
 
   // 只有一级页（首页 / 买金 / 订单 / 我的）展示底部 Tab；
   // 企业买金、企业我的、企业行情由对应 Tab 分流进入，也要保留底部 Tab 以维持高亮与返回路径
@@ -31,7 +41,8 @@ export default function App() {
     pathname === routePath('market.enterprise')
   return (
     <>
-      <PrototypeNav />
+      {isReview ? <PrototypeNav /> : null}
+      <PrototypeModeSwitch />
       <Layout showTab={showTab}>
         <Routes>
           {/* 默认入口进首页，未登录也能浏览行情与买金 */}

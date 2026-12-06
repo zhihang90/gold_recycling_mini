@@ -27,21 +27,22 @@ import { routePath } from '@/routes/paths'
 export function WalletOpenSigningPage() {
   const navigate = useNavigate()
   const review = useReviewState('me.wallet.open.signing')
-  const reviewWallet = review.values.wallet ?? 'auto'
-  const reviewing = reviewWallet !== 'auto'
-  const application = usePersonalWalletOpening(reviewWallet)
+  const reviewing = review.reviewMode
+  const application = usePersonalWalletOpening(reviewing ? 'signing' : 'auto')
   const [refreshed, setRefreshed] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const bank = application.bank
   const expired =
     !refreshed && (review.values.link === 'expired' || Boolean(application.signLinkExpired))
-  const accessBlock = getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
+  const accessBlock = reviewing
+    ? null
+    : getPersonalWalletOpeningAccessBlock(getWalletViewState(readMember()))
 
   if (accessBlock) {
     return <WalletOperationGate title="签约处理" block={accessBlock} />
   }
-  if (application.status !== 'signing') {
-    return <Navigate to={personalWalletOpeningPath(application.status, reviewWallet)} replace />
+  if (!reviewing && application.status !== 'signing') {
+    return <Navigate to={personalWalletOpeningPath(application.status)} replace />
   }
   if (!bank) {
     return (
@@ -70,11 +71,7 @@ export function WalletOpenSigningPage() {
                 setToast('签约链接已失效，请重新获取后再继续')
                 return
               }
-              navigate(
-                reviewing
-                  ? `${routePath('me.wallet.open.agreement')}?rv_wallet=signing`
-                  : routePath('me.wallet.open.agreement'),
-              )
+              navigate(review.reviewPath(routePath('me.wallet.open.agreement')))
             }}
           >
             继续

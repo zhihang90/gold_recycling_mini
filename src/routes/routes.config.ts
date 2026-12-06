@@ -35,7 +35,7 @@ export interface AppRoute {
   tab?: AppTab
   /** 路由存在但从演示菜单隐藏 */
   hidden?: boolean
-  /** 依赖前置流程状态的步骤页 */
+  /** 依赖前置流程状态的步骤页：菜单入口应能独立评审 */
   flowStep?: boolean
 }
 

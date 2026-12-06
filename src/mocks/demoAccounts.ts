@@ -10,8 +10,8 @@ import { salesTotal, type SalesOrder, type SalesOrderLine } from './salesOrders'
 
 /**
  * 演示账号的完整样例数据（评审用）：
- * A 个人账号覆盖 5 种销售订单主状态、4 种售后状态与 2 种开票状态；
- * B 企业账号覆盖 2 种企业订单状态、核销记录与 2 种开票状态。
+ * A 个人账号覆盖 5 种销售订单主状态、4 种售后状态与退货退款 / 拒绝两种处理结果 + 2 种开票状态；
+ * B 企业账号覆盖 3 种企业订单状态、核销记录与 2 种开票状态。
  */
 
 function dateTime(daysAgo: number, hour: number, minute = 0) {
@@ -182,6 +182,18 @@ const A_AFTER_SALES: AfterSaleOrder[] = [
     refunded: salePriceOf(50),
     returnTracking: 'SF2026111200886',
     inspection: '已复检：商品克重无误，按申请金额退款。',
+  },
+  {
+    id: 'ASA20261122015',
+    orderId: 'SOA20261120004',
+    status: 'completed',
+    reason: 'quality',
+    description: '认为金条表面有轻微划痕，申请退货退款。',
+    evidence: [],
+    createdAt: dateTime(9, 10, 20),
+    updatedAt: dateTime(6, 15, 40),
+    method: 'rejected',
+    inspection: '平台复检：痕迹为出厂保护膜压痕，成色与克重符合标准，本次售后申请未通过。',
   },
   {
     id: 'ASA20261101014',
