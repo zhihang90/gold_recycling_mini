@@ -27,10 +27,8 @@ type WalletUsageStatus = 'normal' | 'frozen'
 type WalletDisplayStatus = 'unopened' | 'opening' | 'failed' | 'opened'
 
 export interface WalletBankDraft {
-  accountType: 'personal'
   city: string
   bank: string
-  branch: string
   cardNo: string
   reservedPhone: string
 }
@@ -236,10 +234,8 @@ export const REVIEW_WALLET_REAL_NAME: RealNameAuth = {
 }
 
 const REVIEW_BANK: WalletBankDraft = {
-  accountType: 'personal',
-  city: '广东 深圳',
+  city: '上海',
   bank: '中国工商银行',
-  branch: '深圳福田支行',
   cardNo: '6222020000000000',
   reservedPhone: '13800138000',
 }

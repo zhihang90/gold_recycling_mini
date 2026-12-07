@@ -85,7 +85,8 @@ export function WalletOpenAgreementPage() {
         <div className="mt-3 divide-y divide-border-subtle">
           <KeyValueRow label="开户人" value={maskWalletName(auth?.name ?? '')} />
           <KeyValueRow label="证件号码" value={maskWalletId(auth?.idNo ?? '')} />
-          <KeyValueRow label="开户银行" value={`${bank.bank}${bank.branch}`} />
+          <KeyValueRow label="开户银行" value={bank.bank} />
+          <KeyValueRow label="开户城市" value={bank.city} />
           <KeyValueRow label="银行卡号" value={maskCardNo(bank.cardNo)} />
           <KeyValueRow label="预留手机号" value={maskPhone(bank.reservedPhone)} />
         </div>

@@ -75,10 +75,8 @@ export function seedAccountIfEmpty(kind: AccountSeedKind): boolean {
     // 个人 A：已开通钱包并预置一张收款卡，充值、提现、支付密码可直接评审
     writeSession(STORAGE_KEYS.BANK_ACCOUNTS, [{ ...INDIVIDUAL_BANK }])
     seedPersonalWalletOpened({
-      accountType: 'personal',
       city: INDIVIDUAL_BANK.city,
       bank: INDIVIDUAL_BANK.bank,
-      branch: '深圳福田支行',
       cardNo: INDIVIDUAL_BANK.cardNo,
       reservedPhone: '13800138000',
     })
